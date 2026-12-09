@@ -3,33 +3,72 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d10"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>N-Gauge – נתוני OBD</title>
 <style>
-:root{--bg:#0b0d10;--card:#161a20;--fg:#eef2f6;--mut:#8a94a3;--acc:#2bb3ff;--warn:#ffb020;--bad:#ff5a5a;--ok:#3ddc84}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
-header{display:flex;gap:8px;align-items:center;padding:12px;flex-wrap:wrap}
-h1{font-size:18px;margin:0;flex:1}button{background:var(--acc);color:#001;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
-button.sec{background:var(--card);color:var(--fg)}nav{display:flex;gap:6px;padding:0 12px}nav button{flex:1;background:var(--card);color:var(--mut)}nav button.on{color:var(--fg);outline:2px solid var(--acc)}
-main{padding:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.g{background:var(--card);border-radius:14px;padding:12px}.g .n{color:var(--mut);font-size:13px}.g .v{font-size:34px;font-weight:700;direction:ltr;text-align:right}.g .u{font-size:14px;color:var(--mut)}
-.g .s{font-size:11px;margin-top:4px}.std{color:var(--ok)}.community{color:var(--warn)}.unknown{color:var(--bad)}
-.hot{color:var(--bad)}textarea,input{width:100%;background:var(--card);color:var(--fg);border:1px solid #2a313b;border-radius:8px;padding:8px;font:14px monospace;direction:ltr}
+:root{--bg:#0b0d10;--card:#151a21;--line:#262e39;--fg:#eef2f6;--mut:#8a94a3;--acc:#2bb3ff;--warn:#ffb020;--bad:#ff5a5a;--ok:#3ddc84}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding-bottom:84px}
+button{background:var(--acc);color:#001;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
+button.sec{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+header{display:flex;gap:8px;align-items:center;padding:12px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;flex:1;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok)}
+#st{font-size:12px;color:var(--mut);font-weight:400}
+main{padding:12px;max-width:720px;margin:auto}
+h2{font-size:13px;letter-spacing:.04em;color:var(--mut);margin:22px 4px 8px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid.hero{grid-template-columns:repeat(3,1fr)}
+.g{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.g .n{color:var(--mut);font-size:13px;min-height:18px}.g .v{font-size:32px;font-weight:700;direction:ltr;text-align:right;line-height:1.2}
+.g .u{font-size:13px;color:var(--mut);direction:ltr;text-align:right}.hero .v{font-size:40px}
+.g:has(.hot){border-color:var(--bad)}.g:has(.warn){border-color:var(--warn)}
+.hot{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--ok)}
+.chip{display:inline-block;white-space:nowrap;margin-top:2px;font-style:normal;font-size:10px;border-radius:6px;padding:1px 6px;margin-right:6px;background:#3a2f12;color:var(--warn)}.chip.unknown{background:#3a1616;color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;text-align:center}th{color:var(--mut);font-size:12px;font-weight:500;padding:4px}td{padding:8px 4px;border-top:1px solid var(--line);font-size:20px;font-weight:600}td:first-child{text-align:right;font-size:14px;font-weight:400}
+.codes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.code{background:#3a1616;color:var(--bad);border-radius:8px;padding:6px 10px;font:600 16px monospace;direction:ltr}
+.code small{display:block;font:11px system-ui;color:var(--fg);direction:rtl}
+ul.ev{list-style:none;margin:0;padding:0}.ev li{background:var(--card);border:1px solid var(--line);border-right:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.ev li.misfire,.ev li.dtc{border-right-color:var(--bad)}.ev b{display:block;font-size:13px;color:var(--mut);font-weight:500}.ev time{font-size:12px;color:var(--mut)}
+.empty{color:var(--mut);text-align:center;padding:24px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:14px 4px;font-size:14px}nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+textarea,input{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:14px monospace;direction:ltr}
 pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;direction:ltr;font-size:12px;white-space:pre-wrap}
-.row{display:flex;gap:6px;margin:8px 0}.hide{display:none}small{color:var(--mut)}
+.row{display:flex;gap:6px;margin:8px 0;align-items:center}.hide{display:none}small{color:var(--mut)}
 </style></head><body>
-<header><h1>N-Gauge <small id="st">לא מחובר</small></h1>
-<button id="bt">חבר ELM327 (BLE)</button><button class="sec" id="demo">דמו</button></header>
-<nav><button data-t="live" class="on">חי</button><button data-t="disc">גילוי PIDs</button><button data-t="log">יומן</button></nav>
+<header><h1><span class="dot" id="dot"></span>N-Gauge <span id="st">לא מחובר</span></h1>
+<button id="bt">חבר ELM327</button><button class="sec" id="demo">דמו</button></header>
 <main>
-<section id="live"><div class="grid" id="grid"></div><div class="g" style="margin-top:10px"><div class="n">Misfire (פספוסי הצתה)</div><div class="row"><button id="mf">קרא Misfire</button><label><input type="checkbox" id="mfauto" style="width:auto"> אוטומטי כל 15 ש׳</label></div><pre id="mfout">לא נקרא עדיין</pre><small>ספירה לפי Mode 06 (ממוצע 10 מחזורי נסיעה / מחזור נוכחי) ושגיאות P030x. 0 = תקין. הרכב עשוי לא לתמוך בכל הצילינדרים.</small></div>
-<div class="g" style="margin-top:10px"><div class="n">כיול הילוך: נסע בהילוך קבוע, בחר מספר ולחץ שמור</div><div class="row"><input id="gn" type="number" min="1" max="8" value="1" style="max-width:80px"><button id="gsave">שמור יחס נוכחי</button><button class="sec" id="gclr">אפס</button></div><small id="gtab"></small></div>
-<p><small>ירוק = תקן · כתום = דווח בפורומים, לא מאומת · אדום = לא ידוע</small></p></section>
-<section id="disc" class="hide">
+<section id="live">
+<div class="grid hero" id="hero"></div>
+<h2>טמפרטורות</h2><div class="grid" id="temps"></div>
+<h2>נוק (KNOCK)</h2><div class="card"><table id="knock"></table></div>
+<small><span class="chip">לא מאומת</span> PID מהפורומים, עוד לא נבדק ב-N · <span class="chip unknown">חסר</span> אין PID. אדום = מעל הסף.</small>
+</section>
+
+<section id="faults" class="hide">
+<div class="row"><button id="mf">קרא עכשיו</button><label><input type="checkbox" id="mfauto" style="width:auto"> אוטומטי כל 15 ש׳</label></div>
+<h2>קודי תקלה</h2><div class="card" id="dtcs"><div class="empty">לא נקרא עדיין</div></div>
+<h2>MISFIRE לפי צילינדר</h2><div class="card"><table id="mftab"></table><small>Mode 06 · 0 = תקין. הרכב עשוי לא לתמוך בכל הצילינדרים.</small></div>
+</section>
+
+<section id="hist" class="hide">
+<div class="row"><small style="flex:1">חריגות טמפרטורה, Misfire וקודי תקלה חדשים. נשמר במכשיר.</small><button class="sec" id="hclr">נקה</button></div>
+<ul class="ev" id="evs"></ul>
+</section>
+
+<section id="tools" class="hide">
+<h2>גילוי PIDs</h2>
+<div class="card">
 <p><small>קונסולה גולמית – בדוק PID ידנית (למשל <code>22E001</code> עם כותרת <code>7E0</code>).</small></p>
-<div class="row"><input id="hdr" placeholder="כותרת ECU (7E0/7E1/7A0/7DF)" value="7E0" style="max-width:130px"><input id="req" placeholder="בקשה, למשל 22E001"><button id="send">שלח</button></div>
+<div class="row"><input id="hdr" placeholder="כותרת ECU" value="7E0" style="max-width:110px"><input id="req" placeholder="בקשה, למשל 22E001"><button id="send">שלח</button></div>
 <div class="row"><button class="sec" id="ecus">מצא ECUs (TCU)</button></div>
 <div class="row"><button class="sec" id="sweep">סרוק טווח 22</button><input id="rng" value="E000-E0FF" style="max-width:150px"></div>
 <div class="row"><button class="sec" id="snapA">תמונה A</button><button class="sec" id="snapB">תמונה B</button><button id="diff">השווה</button></div>
-<p><small>השוואה: סרוק טווח → "תמונה A" במצב אחד (למשל אוקטן 95) → החלף מצב (91/98 או מצב ריצה) → סרוק שוב → "תמונה B" → השווה. בתים ששונו הם מועמדים.</small></p>
-<pre id="out"></pre></section>
-<section id="log" class="hide"><div class="row"><button id="rec">התחל הקלטה</button><button class="sec" id="dl">הורד CSV</button></div><pre id="rows"></pre></section>
+<p><small>השוואה: סרוק → "תמונה A" במצב אחד → החלף מצב → סרוק → "תמונה B" → השווה. בתים ששונו הם מועמדים.</small></p>
+<pre id="out"></pre></div>
+<h2>כיול הילוך</h2>
+<div class="card"><small>נסע בהילוך קבוע, בחר מספר ולחץ שמור</small><div class="row"><input id="gn" type="number" min="1" max="8" value="1" style="max-width:80px"><button id="gsave">שמור יחס נוכחי</button><button class="sec" id="gclr">אפס</button></div><small id="gtab"></small></div>
+<h2>הקלטה</h2>
+<div class="card"><div class="row"><button id="rec">התחל הקלטה</button><button class="sec" id="dl">הורד CSV</button></div><pre id="rows"></pre></div>
+</section>
 </main>
+<nav><button data-t="live" class="on">Live Data</button><button data-t="faults">Fault Codes</button><button data-t="hist">היסטוריה</button><button data-t="tools">כלים</button></nav>
 <script type="module" src="app.js"></script></body></html>

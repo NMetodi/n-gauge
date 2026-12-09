@@ -4,38 +4,56 @@ const $ = s => document.querySelector(s);
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
 let elm = null, running = false, paused = false, rec = false; const rows = [['t', ...GAUGES.filter(g => g.req).map(g => g.id)]];
-const cells = {};
-for (const g of GAUGES) {
-  const d = document.createElement('div'); d.className = 'g';
-  d.innerHTML = `<div class="n">${g.name}</div><div class="v">--</div><div class="u">${g.unit}</div><div class="s ${g.status}">${g.note || ''}</div>`;
-  $('#grid').append(d); cells[g.id] = d.querySelector('.v');
+const cells = {}, byId = id => GAUGES.find(g => g.id === id);
+const tile = g => `<div class="g"><div class="n">${g.name}${g.status === 'std' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`}</div><div class="v" id="v-${g.id}">--</div><div class="u">${g.unit}</div></div>`;
+$('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => tile(byId(id))).join('');
+$('#temps').innerHTML = ['oil', 'oil2', 'iat', 'iat2', 'atf'].map(id => tile(byId(id))).join('');
+$('#knock').innerHTML = '<tr><th></th><th>Retard</th><th>Learning</th></tr>' + [0, 1, 2, 3].map(c => `<tr><td>צילינדר ${c + 1}</td><td id="v-kr${c}">--</td><td id="v-kl${c}">--</td></tr>`).join('');
+for (const g of GAUGES) cells[g.id] = $('#v-' + g.id);
+// ----- היסטוריית חריגות (נשמרת ב-localStorage) -----
+let hist = JSON.parse(localStorage.getItem('ngHist') || '[]'); const alarms = {};
+const EV_TITLE = { temp: 'חריגת טמפרטורה', misfire: 'Misfire', dtc: 'קוד תקלה חדש' };
+const evText = e => e.kind === 'temp' ? `${e.label}: שיא ${e.value}${e.unit} (סף ${e.limit})` : e.kind === 'misfire' ? `${e.label}: ${e.value} פספוסים (${e.mode})` : `${e.code} (${e.src})`;
+function drawHist() {
+  $('#evs').innerHTML = hist.length ? hist.slice().reverse().map(e => `<li class="${e.kind}"><b>${EV_TITLE[e.kind]}</b>${evText(e)}<br><time>${new Date(e.t).toLocaleString('he-IL')}</time></li>`).join('') : '<div class="empty">אין חריגות שנרשמו</div>';
 }
+function addEvent(e) { e.t = Date.now(); hist.push(e); hist = hist.slice(-200); saveHist(); return e; }
+function saveHist() { localStorage.setItem('ngHist', JSON.stringify(hist)); drawHist(); }
+$('#hclr').onclick = () => { hist = []; saveHist(); };
+drawHist();
+function trackLimit(g, v, lim) {
+  const a = alarms[g.id];
+  if (v > lim) { if (!a) alarms[g.id] = addEvent({ kind: 'temp', label: g.name, value: v, unit: g.unit, limit: lim }); else if (v > a.value) { a.value = v; saveHist(); } }
+  else if (a && v < lim - 2) delete alarms[g.id]; // היסטרזיס, כדי שלא ירשום שוב על רעש
+}
+const TABS = ['live', 'faults', 'hist', 'tools'];
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  ['live', 'disc', 'log'].forEach(t => $('#' + t).classList.toggle('hide', t !== b.dataset.t));
-  if (b.dataset.t === 'disc') $('#out').textContent = consoleLog.slice(-60).join('\n');
+  TABS.forEach(t => $('#' + t).classList.toggle('hide', t !== b.dataset.t));
+  if (b.dataset.t === 'tools') $('#out').textContent = consoleLog.slice(-60).join('\n');
 });
 let start = async function (adapter) {
-  try { elm = adapter; await elm.connect(); $('#st').textContent = 'מחובר: ' + elm.name; loop(); }
+  try { elm = adapter; await elm.connect(); $('#st').textContent = 'מחובר: ' + elm.name; $('#dot').classList.add('on'); loop(); }
   catch (e) { $('#st').textContent = 'שגיאה: ' + e.message; }
 };
 $('#bt').onclick = () => navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב בלבד (לא ב-iOS Safari).');
 $('#demo').onclick = () => start(new ElmDemo(log));
 async function loop() {
   if (running) return; running = true;
-  const cache = new Map(); // בקשה משותפת (צמיגים) נשלחת פעם אחת בסבב
+  const cache = new Map(); // בקשה משותפת (E001/E00A) נשלחת פעם אחת בסבב
   while (elm) {
     if (paused) { await new Promise(r => setTimeout(r, 200)); continue; }
     cache.clear(); const rowv = {};
     for (const g of GAUGES.filter(g => g.req)) {
-      const slow = g.group === 'tires' || g.group === 'knock' || g.id === 'atf';
+      const slow = g.group === 'knock' || g.id === 'atf';
       if (slow && (loop.n = (loop.n || 0)) % 20 !== 0 && g.last !== undefined) { cells[g.id].textContent = g.last; continue; }
       const key = (g.header || '7DF') + g.req;
       if (!cache.has(key)) cache.set(key, await elm.query(g.req, g.header));
       const r = cache.get(key);
       let v = '--';
       if (r.ok) { try { const x = g.f(r.data); v = x == null || Number.isNaN(x) ? '--' : (Math.round(x * 10) / 10); } catch { } }
-      g.last = v; cells[g.id].textContent = v; rowv[g.id] = v; cells[g.id].classList.toggle('hot', typeof v === 'number' && LIMITS[g.id] != null && v > LIMITS[g.id]);
+      g.last = v; cells[g.id].textContent = v; rowv[g.id] = v; const lim = LIMITS[g.id], num = typeof v === 'number' && lim != null;
+      cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim); if (num) trackLimit(g, v, lim);
     }
     loop.n = (loop.n || 0) + 1;
     updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
@@ -103,25 +121,29 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 const _start = start; start = async a => { await keepAwake(); return _start(a); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
-// ----- Misfire -----
-async function readMisfire() {
+// ----- Fault Codes + Misfire -----
+const DTC_INFO = { P0300: 'פספוסי הצתה אקראיים', P0301: 'misfire צילינדר 1', P0302: 'misfire צילינדר 2', P0303: 'misfire צילינדר 3', P0304: 'misfire צילינדר 4' };
+const lastMf = {}, seenDtc = new Set();
+async function readFaults() {
   if (!elm) return alert('התחבר קודם');
-  paused = true; await new Promise(r => setTimeout(r, 800)); const lines = [];
+  paused = true; await new Promise(r => setTimeout(r, 800));
   try {
+    let tab = '<tr><th></th><th>ממוצע 10 מחזורים</th><th>מחזור נוכחי</th></tr>';
     for (const [mid, name] of MISFIRE_MIDS) {
-      const r = await elm.query('06' + mid, '7DF');
-      if (!r.ok) { lines.push(`${name}: ${r.error || 'לא נתמך'}`); continue; }
-      const t = parseMode06(r.data).filter(x => TID_NAMES[x.tid]).map(x => `${TID_NAMES[x.tid]}=${x.value}`);
-      lines.push(`${name}: ${t.join(' · ') || 'אין נתון'}`);
+      const r = await elm.query('06' + mid, '7DF'), v = {};
+      if (r.ok) for (const x of parseMode06(r.data)) if (TID_NAMES[x.tid]) v[x.tid] = x.value;
+      tab += `<tr><td>${name}</td>` + (r.ok ? [0x0B, 0x0C].map(t => `<td class="${v[t] > 0 ? 'hot' : ''}">${v[t] ?? '–'}</td>`).join('') : '<td colspan="2"><small>לא נתמך</small></td>') + '</tr>';
+      for (const t of [0x0B, 0x0C]) { const n = v[t]; if (n == null) continue; const k = mid + t; if (n > (lastMf[k] ?? 0)) addEvent({ kind: 'misfire', label: name, value: n, mode: TID_NAMES[t] }); lastMf[k] = n; }
     }
-    for (const [m, label] of [['03', 'שגיאות שמורות'], ['07', 'ממתינות']]) {
-      const r = await elm.query(m, '7DF');
-      const codes = r.ok ? decodeDtcs(r.data) : [];
-      lines.push(`${label}: ${r.ok ? (codes.join(', ') || 'אין') : (r.error || '?')}`);
-      if (codes.some(c => /^P030/.test(c))) lines.push('⚠ זוהה misfire (P030x)');
+    $('#mftab').innerHTML = tab;
+    let html = '';
+    for (const [m, label] of [['03', 'שמורות'], ['07', 'ממתינות']]) {
+      const r = await elm.query(m, '7DF'), codes = r.ok ? decodeDtcs(r.data) : null;
+      html += `<small>${label}</small>` + (codes === null ? `<div class="empty">לא זמין (${r.error || '?'})</div>` : codes.length ? `<div class="codes">${codes.map(c => `<div class="code">${c}<small>${DTC_INFO[c] || ''}</small></div>`).join('')}</div>` : '<div class="ok" style="margin:8px 0">✓ אין</div>');
+      for (const c of codes || []) if (!seenDtc.has(c)) { seenDtc.add(c); addEvent({ kind: 'dtc', code: c, src: label }); }
     }
+    $('#dtcs').innerHTML = html;
   } finally { paused = false; }
-  $('#mfout').textContent = lines.join('\n');
 }
-$('#mf').onclick = readMisfire;
-setInterval(() => $('#mfauto').checked && elm && readMisfire(), 15000);
+$('#mf').onclick = readFaults;
+setInterval(() => $('#mfauto').checked && elm && readFaults(), 15000);

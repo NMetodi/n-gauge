@@ -96,7 +96,7 @@ export class ElmDemo {
       case '015C': return B(40 + 95 + Math.round(w * 15));
       case '010C': { const v = (1500 + w * 5500) * 4; return B(v >> 8, v & 255); }
       case '010D': return B(Math.round(w * 160));
-      case '22C00B': { const a = new Array(22).fill(0); [4, 9, 14, 19].forEach((i, k) => { a[i] = 33 * 5 + k; a[i + 1] = 50 + 28 + Math.round(w * 6) + k; }); return B(...a); }
+      case '21A0': return B(40 + 95 + Math.round(w * 50));
       case '3E00': return header === '7E1' ? B(0x7E, 0) : header === '7E0' ? B(0x7E, 0) : { ok: false, error: 'NO DATA', bytes: [] };
       case '03': return B(2, 0x03, 0x01, 0x03, 0x02);
       case '07': return B(0);

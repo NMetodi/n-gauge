@@ -15,11 +15,6 @@ export const GAUGES = [
     note: 'מחושב מסל״ד/מהירות לפי כיול (ראה למטה). PID ישיר מה-TCU עוד לא נמצא' },
   { id: 'atf',  name: 'טמפ׳ שמן גיר', unit: '°C', req: '21A0', header: '7E1', status: 'community', f: T(0),
     note: 'מ-i30 2016 (מנוע/גיר ידני אחר) – כנראה לא יעבוד ב-N, דורש גילוי' },
-  // מיפוי לפי מאגר CN7 (gdincu): FL=E/F, FR=J/K, RR=O/P, RL=T/U
-  ...[['FL', 4], ['FR', 9], ['RR', 14], ['RL', 19]].flatMap(([n, i]) => [
-    { id: 'tp' + n, name: `צמיג ${n} לחץ`, unit: 'psi', req: '22C00B', header: '7A0', status: 'community', f: d => d[i] / 5, group: 'tires' },
-    { id: 'tt' + n, name: `צמיג ${n} טמפ׳`, unit: '°C', req: '22C00B', header: '7A0', status: 'community', f: d => d[i + 1] - 50, group: 'tires' },
-  ]),
   // לימוד נוק – הקרוב ביותר ללימוד אוקטן. בתים M..P (12-15) ו-U..X (20-23), מסומן /5 מעלות
   ...[0, 1, 2, 3].flatMap(c => [
     { id: 'kr' + c, name: `נוק Retard צילינדר ${c + 1}`, unit: '°', req: '22E00A', header: '7E0', status: 'community', f: d => ((d[12 + c] << 24) >> 24) / 5, group: 'knock' },
@@ -30,7 +25,7 @@ export const GAUGES = [
 ];
 
 // ערך מעל הסף נצבע באדום
-export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60, tpFL: 45, tpFR: 45, tpRL: 45, tpRR: 45, ttFL: 70, ttFR: 70, ttRL: 70, ttRR: 70 };
+export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60 };
 
 // ---- Misfire ----
 // Mode 06 על CAN: MID A1=כללי, A2..A5 = צילינדרים 1-4. TID 0B = ממוצע 10 מחזורי נסיעה, 0C = מחזור נוכחי
