@@ -1,0 +1,105 @@
+// ELM327 over BLE (Web Bluetooth) + תגובת דמו + פענוח תשובות
+export const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+
+// מפענח תשובת ELM (ATH0, ATS0) לבתים. תומך בתשובות מרובות פריימים (ISO-TP "0:" "1:")
+export function parseResponse(text) {
+  const lines = text.split(/[\r\n]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  const err = lines.find(l => /NO DATA|UNABLE|ERROR|\?|STOPPED|CAN ERROR|BUS/.test(l));
+  if (err) return { ok: false, error: err, bytes: [] };
+  const frames = [], single = [];
+  for (const l of lines) {
+    if (/^SEARCHING/.test(l)) continue;
+    const m = l.match(/^([0-9A-F]):\s*([0-9A-F\s]+)$/);
+    if (m) frames.push([parseInt(m[1], 16), m[2]]);
+    else if (/^[0-9A-F]{3}$/.test(l)) continue; // שורת אורך
+    else if (/^[0-9A-F\s]+$/.test(l)) single.push(l);
+  }
+  const str = frames.length ? frames.sort((a, b) => a[0] - b[0]).map(f => f[1]).join(' ') : single.join(' ');
+  const bytes = str.split(/\s+/).filter(Boolean).flatMap(t => t.match(/.{1,2}/g)).map(h => parseInt(h, 16));
+  return { ok: bytes.length > 0, bytes, error: bytes.length ? null : 'ריק' };
+}
+
+// מחזיר רק בתי נתונים אחרי הד השירות (41 xx / 62 xx xx / 61 xx)
+export function payload(req, bytes) {
+  const mode = parseInt(req.slice(0, 2), 16), idLen = mode === 0x22 ? 2 : 1;
+  const echo = [mode + 0x40, ...req.slice(2).match(/.{2}/g).slice(0, idLen).map(h => parseInt(h, 16))];
+  for (let i = 0; i + echo.length <= bytes.length; i++)
+    if (echo.every((b, k) => bytes[i + k] === b)) return bytes.slice(i + echo.length);
+  return null;
+}
+
+const KNOWN_SERVICES = [0xfff0, 0xffe0, 0x18f0, 0xfffe, 0xffb0, 0xae00, 0xfe00,
+  '0000fff0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+
+export class ElmBle {
+  constructor(log = () => {}) { this.log = log; this.buf = ''; this.waiter = null; this.q = Promise.resolve(); this.header = null; }
+  async connect() {
+    this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: KNOWN_SERVICES });
+    const srv = await this.dev.gatt.connect();
+    let rx, tx;
+    for (const s of await srv.getPrimaryServices()) {
+      for (const c of await s.getCharacteristics()) {
+        const p = c.properties;
+        if (!rx && (p.notify || p.indicate)) rx = c;
+        if (!tx && (p.write || p.writeWithoutResponse)) tx = c;
+      }
+      if (rx && tx) break;
+    }
+    if (!rx || !tx) throw new Error('לא נמצאו מאפייני קריאה/כתיבה בהתקן (ייתכן שזה ELM327 קלאסי / לא BLE)');
+    this.tx = tx; await rx.startNotifications();
+    rx.addEventListener('characteristicvaluechanged', e => this.onData(new TextDecoder().decode(e.target.value)));
+    this.name = this.dev.name;
+    for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATCAF1', 'ATSP0']) await this.raw(c, 4000);
+  }
+  onData(t) {
+    this.buf += t;
+    if (this.buf.includes('>') && this.waiter) { const w = this.waiter; this.waiter = null; w(this.buf.replace(/>/g, '')); this.buf = ''; }
+  }
+  raw(cmd, timeout = 3000) {
+    const run = () => new Promise(async (resolve) => {
+      this.buf = '';
+      const t = setTimeout(() => { this.waiter = null; resolve('TIMEOUT'); }, timeout);
+      this.waiter = r => { clearTimeout(t); resolve(r); };
+      const data = new TextEncoder().encode(cmd + '\r');
+      for (let i = 0; i < data.length; i += 20) {
+        const ch = data.slice(i, i + 20);
+        this.tx.properties.writeWithoutResponse ? await this.tx.writeValueWithoutResponse(ch) : await this.tx.writeValue(ch);
+      }
+    });
+    const p = this.q.then(run); this.q = p.catch(() => {}); return p.then(r => { this.log(cmd, r); return r; });
+  }
+  // שליחת בקשה עם כותרת ECU (ATSH) אופציונלית; מחזיר {ok, data:[...], bytes}
+  async query(req, header = '7DF') {
+    if (header !== this.header) {
+      await this.raw('ATSH' + header); this.header = header;
+      await this.raw(header === '7DF' ? 'ATAR' : 'ATCRA' + (parseInt(header, 16) + 8).toString(16).toUpperCase(), 1500);
+    }
+    const r = parseResponse(await this.raw(req, 5000));
+    if (!r.ok) return r;
+    const data = payload(req, r.bytes);
+    return data ? { ok: true, data, bytes: r.bytes } : { ok: false, error: 'תשובה לא תואמת', bytes: r.bytes };
+  }
+  disconnect() { this.dev?.gatt?.connected && this.dev.gatt.disconnect(); }
+}
+
+// מתאם דמו כדי לבדוק את הממשק בלי רכב
+export class ElmDemo {
+  constructor(log = () => {}) { this.log = log; this.name = 'דמו'; this.t = 0; }
+  async connect() {}
+  async raw(cmd) { this.log(cmd, 'OK'); return 'OK'; }
+  async query(req, header) {
+    await new Promise(r => setTimeout(r, 40)); this.t += 0.1; const w = Math.sin(this.t) * 0.5 + 0.5;
+    const B = (...a) => ({ ok: true, data: a, bytes: a });
+    switch (req) {
+      case '0105': return B(40 + 90);
+      case '010F': return B(40 + 32 + Math.round(w * 6));
+      case '015C': return B(40 + 95 + Math.round(w * 15));
+      case '010C': { const v = (1500 + w * 5500) * 4; return B(v >> 8, v & 255); }
+      case '010D': return B(Math.round(w * 160));
+      case '22C00B': { const a = new Array(22).fill(0); [4, 9, 14, 19].forEach((i, k) => { a[i] = 33 * 5 + k; a[i + 1] = 50 + 28 + Math.round(w * 6) + k; }); return B(...a); }
+      case '22E001': return B(...new Array(40).fill(0).map((_, i) => i === 34 ? 190 + Math.round(w * 10) : i === 33 ? 120 : 0));
+      default: return { ok: false, error: 'NO DATA', bytes: [] };
+    }
+  }
+  disconnect() {}
+}

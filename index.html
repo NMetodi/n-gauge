@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>N-Gauge – נתוני OBD</title>
+<style>
+:root{--bg:#0b0d10;--card:#161a20;--fg:#eef2f6;--mut:#8a94a3;--acc:#2bb3ff;--warn:#ffb020;--bad:#ff5a5a;--ok:#3ddc84}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+header{display:flex;gap:8px;align-items:center;padding:12px;flex-wrap:wrap}
+h1{font-size:18px;margin:0;flex:1}button{background:var(--acc);color:#001;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
+button.sec{background:var(--card);color:var(--fg)}nav{display:flex;gap:6px;padding:0 12px}nav button{flex:1;background:var(--card);color:var(--mut)}nav button.on{color:var(--fg);outline:2px solid var(--acc)}
+main{padding:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.g{background:var(--card);border-radius:14px;padding:12px}.g .n{color:var(--mut);font-size:13px}.g .v{font-size:34px;font-weight:700;direction:ltr;text-align:right}.g .u{font-size:14px;color:var(--mut)}
+.g .s{font-size:11px;margin-top:4px}.std{color:var(--ok)}.community{color:var(--warn)}.unknown{color:var(--bad)}
+.hot{color:var(--bad)}textarea,input{width:100%;background:var(--card);color:var(--fg);border:1px solid #2a313b;border-radius:8px;padding:8px;font:14px monospace;direction:ltr}
+pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;direction:ltr;font-size:12px;white-space:pre-wrap}
+.row{display:flex;gap:6px;margin:8px 0}.hide{display:none}small{color:var(--mut)}
+</style></head><body>
+<header><h1>N-Gauge <small id="st">לא מחובר</small></h1>
+<button id="bt">חבר ELM327 (BLE)</button><button class="sec" id="demo">דמו</button></header>
+<nav><button data-t="live" class="on">חי</button><button data-t="disc">גילוי PIDs</button><button data-t="log">יומן</button></nav>
+<main>
+<section id="live"><div class="grid" id="grid"></div><p><small>ירוק = תקן · כתום = דווח בפורומים, לא מאומת · אדום = לא ידוע</small></p></section>
+<section id="disc" class="hide">
+<p><small>קונסולה גולמית – בדוק PID ידנית (למשל <code>22E001</code> עם כותרת <code>7E0</code>).</small></p>
+<div class="row"><input id="hdr" placeholder="כותרת ECU (7E0/7E1/7A0/7DF)" value="7E0" style="max-width:130px"><input id="req" placeholder="בקשה, למשל 22E001"><button id="send">שלח</button></div>
+<div class="row"><button class="sec" id="sweep">סרוק טווח 22</button><input id="rng" value="E000-E0FF" style="max-width:150px"></div>
+<div class="row"><button class="sec" id="snapA">תמונה A</button><button class="sec" id="snapB">תמונה B</button><button id="diff">השווה</button></div>
+<p><small>השוואה: סרוק טווח → "תמונה A" במצב אחד (למשל אוקטן 95) → החלף מצב (91/98 או מצב ריצה) → סרוק שוב → "תמונה B" → השווה. בתים ששונו הם מועמדים.</small></p>
+<pre id="out"></pre></section>
+<section id="log" class="hide"><div class="row"><button id="rec">התחל הקלטה</button><button class="sec" id="dl">הורד CSV</button></div><pre id="rows"></pre></section>
+</main>
+<script type="module" src="app.js"></script></body></html>
