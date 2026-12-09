@@ -11,8 +11,8 @@ export const GAUGES = [
   { id: 'iat',  name: 'יניקת אוויר', unit: '°C', req: '010F', status: 'std', f: T(0) },
   { id: 'rpm',  name: 'סל״ד', unit: 'rpm', req: '010C', status: 'std', f: d => (d[0] * 256 + d[1]) / 4 },
   { id: 'spd',  name: 'מהירות', unit: 'קמ״ש', req: '010D', status: 'std', f: d => d[0] },
-  { id: 'gear', name: 'הילוך', unit: '', req: '01A4', status: 'std', f: d => d[2] || null,
-    note: 'תקן J1979-2 (A4) – רוב הרכבים עדיין לא תומכים. אחרת צריך PID DCT' },
+  { id: 'gear', name: 'הילוך (הערכה)', unit: '', req: null, status: 'unknown', derived: true,
+    note: 'מחושב מסל״ד/מהירות לפי כיול (ראה למטה). PID ישיר מה-TCU עוד לא נמצא' },
   { id: 'atf',  name: 'טמפ׳ שמן גיר', unit: '°C', req: '21A0', header: '7E1', status: 'community', f: T(0),
     note: 'מ-i30 2016 (מנוע/גיר ידני אחר) – כנראה לא יעבוד ב-N, דורש גילוי' },
   // מיפוי לפי מאגר CN7 (gdincu): FL=E/F, FR=J/K, RR=O/P, RL=T/U
@@ -28,3 +28,6 @@ export const GAUGES = [
   { id: 'oct', name: 'מצב לימוד אוקטן', unit: '', req: null, status: 'unknown',
     note: 'אין PID אוקטן. עקוב אחרי Knock Learning למעלה; אחרת השוואת תמונות מצב' },
 ];
+
+// ערך מעל הסף נצבע באדום
+export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60, tpFL: 45, tpFR: 45, tpRL: 45, tpRR: 45, ttFL: 70, ttFR: 70, ttRL: 70, ttRR: 70 };

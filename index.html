@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d10"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>N-Gauge – נתוני OBD</title>
 <style>
 :root{--bg:#0b0d10;--card:#161a20;--fg:#eef2f6;--mut:#8a94a3;--acc:#2bb3ff;--warn:#ffb020;--bad:#ff5a5a;--ok:#3ddc84}
@@ -19,7 +19,8 @@ pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;
 <button id="bt">חבר ELM327 (BLE)</button><button class="sec" id="demo">דמו</button></header>
 <nav><button data-t="live" class="on">חי</button><button data-t="disc">גילוי PIDs</button><button data-t="log">יומן</button></nav>
 <main>
-<section id="live"><div class="grid" id="grid"></div><p><small>ירוק = תקן · כתום = דווח בפורומים, לא מאומת · אדום = לא ידוע</small></p></section>
+<section id="live"><div class="grid" id="grid"></div><div class="g" style="margin-top:10px"><div class="n">כיול הילוך: נסע בהילוך קבוע, בחר מספר ולחץ שמור</div><div class="row"><input id="gn" type="number" min="1" max="8" value="1" style="max-width:80px"><button id="gsave">שמור יחס נוכחי</button><button class="sec" id="gclr">אפס</button></div><small id="gtab"></small></div>
+<p><small>ירוק = תקן · כתום = דווח בפורומים, לא מאומת · אדום = לא ידוע</small></p></section>
 <section id="disc" class="hide">
 <p><small>קונסולה גולמית – בדוק PID ידנית (למשל <code>22E001</code> עם כותרת <code>7E0</code>).</small></p>
 <div class="row"><input id="hdr" placeholder="כותרת ECU (7E0/7E1/7A0/7DF)" value="7E0" style="max-width:130px"><input id="req" placeholder="בקשה, למשל 22E001"><button id="send">שלח</button></div>

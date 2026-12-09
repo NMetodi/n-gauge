@@ -1,5 +1,5 @@
 import { ElmBle, ElmDemo, hex2 } from './elm.js';
-import { GAUGES } from './pids.js';
+import { GAUGES, LIMITS } from './pids.js';
 const $ = s => document.querySelector(s);
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
@@ -15,10 +15,10 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   ['live', 'disc', 'log'].forEach(t => $('#' + t).classList.toggle('hide', t !== b.dataset.t));
   if (b.dataset.t === 'disc') $('#out').textContent = consoleLog.slice(-60).join('\n');
 });
-async function start(adapter) {
+let start = async function (adapter) {
   try { elm = adapter; await elm.connect(); $('#st').textContent = 'מחובר: ' + elm.name; loop(); }
   catch (e) { $('#st').textContent = 'שגיאה: ' + e.message; }
-}
+};
 $('#bt').onclick = () => navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב בלבד (לא ב-iOS Safari).');
 $('#demo').onclick = () => start(new ElmDemo(log));
 async function loop() {
@@ -35,9 +35,10 @@ async function loop() {
       const r = cache.get(key);
       let v = '--';
       if (r.ok) { try { const x = g.f(r.data); v = x == null || Number.isNaN(x) ? '--' : (Math.round(x * 10) / 10); } catch { } }
-      g.last = v; cells[g.id].textContent = v; rowv[g.id] = v;
+      g.last = v; cells[g.id].textContent = v; rowv[g.id] = v; cells[g.id].classList.toggle('hot', typeof v === 'number' && LIMITS[g.id] != null && v > LIMITS[g.id]);
     }
     loop.n = (loop.n || 0) + 1;
+    updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
     if (rec) rows.push([Date.now(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? '')]);
     $('#rows').textContent = rows.slice(-30).map(r => r.join(',')).join('\n');
   }
@@ -69,3 +70,22 @@ $('#diff').onclick = () => {
 };
 $('#rec').onclick = e => { rec = !rec; e.target.textContent = rec ? 'עצור הקלטה' : 'התחל הקלטה'; };
 $('#dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')])); a.download = 'obd-log.csv'; a.click(); };
+
+// ----- הילוך מוערך: יחס סל״ד/מהירות מכויל בידי המשתמש -----
+let ratios = JSON.parse(localStorage.getItem('gearRatios') || '{}'); let curRatio = null;
+function drawRatios() { $('#gtab').textContent = Object.keys(ratios).length ? Object.entries(ratios).sort().map(([g, r]) => `${g}: ${r.toFixed(1)}`).join(' · ') : 'אין כיול – ההילוך יוצג "--"'; }
+function updateGear(rpm, spd) {
+  const el = cells.gear; curRatio = null;
+  if (typeof rpm !== 'number' || typeof spd !== 'number' || spd < 8 || rpm < 800) { el.textContent = spd === 0 ? 'N' : '--'; return; }
+  curRatio = rpm / spd; let best = null, bd = 0.07;
+  for (const [g, r] of Object.entries(ratios)) { const d = Math.abs(curRatio - r) / r; if (d < bd) { bd = d; best = g; } }
+  el.textContent = best ?? '--';
+}
+$('#gsave').onclick = () => { if (!curRatio) return alert('צריך סל״ד ומהירות (מעל 8 קמ״ש)'); ratios[$('#gn').value] = curRatio; localStorage.setItem('gearRatios', JSON.stringify(ratios)); drawRatios(); };
+$('#gclr').onclick = () => { ratios = {}; localStorage.removeItem('gearRatios'); drawRatios(); };
+drawRatios();
+// ----- מסך דלוק + חיבור מחדש -----
+async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch { } }
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && elm && keepAwake());
+const _start = start; start = async a => { await keepAwake(); return _start(a); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
