@@ -25,6 +25,7 @@ pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;
 <section id="disc" class="hide">
 <p><small>קונסולה גולמית – בדוק PID ידנית (למשל <code>22E001</code> עם כותרת <code>7E0</code>).</small></p>
 <div class="row"><input id="hdr" placeholder="כותרת ECU (7E0/7E1/7A0/7DF)" value="7E0" style="max-width:130px"><input id="req" placeholder="בקשה, למשל 22E001"><button id="send">שלח</button></div>
+<div class="row"><button class="sec" id="ecus">מצא ECUs (TCU)</button></div>
 <div class="row"><button class="sec" id="sweep">סרוק טווח 22</button><input id="rng" value="E000-E0FF" style="max-width:150px"></div>
 <div class="row"><button class="sec" id="snapA">תמונה A</button><button class="sec" id="snapB">תמונה B</button><button id="diff">השווה</button></div>
 <p><small>השוואה: סרוק טווח → "תמונה A" במצב אחד (למשל אוקטן 95) → החלף מצב (91/98 או מצב ריצה) → סרוק שוב → "תמונה B" → השווה. בתים ששונו הם מועמדים.</small></p>

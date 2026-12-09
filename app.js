@@ -49,6 +49,18 @@ async function manual() {
   $('#out').textContent = r.ok ? `OK  data: ${r.data.map(hex2).join(' ')}` : `${r.error}  ${r.bytes?.map(hex2).join(' ') || ''}`;
 }
 $('#send').onclick = () => elm ? manual() : alert('התחבר קודם');
+$('#ecus').onclick = async () => {
+  if (!elm) return alert('התחבר קודם');
+  paused = true; await new Promise(r => setTimeout(r, 1500)); const out = [];
+  try {
+    for (const h of ['7E0', '7E1', '7E2', '7E3', '7A0', '7B0', '7C0', '7D0']) { // 7E1/7E2 = TCU אפשרי; תשובה כלשהי (גם 7F) = ECU חי
+      const r = await elm.query('3E00', h);
+      out.push(`${h}: ${r.ok ? 'חי' : r.bytes?.length ? 'חי (דחה: ' + r.bytes.map(hex2).join(' ') + ')' : '—'}`);
+      $('#out').textContent = out.join('\n');
+    }
+  } finally { paused = false; }
+  $('#out').textContent += '\nהכנס כותרת חיה בשדה למעלה וסרוק טווח 22 (למשל F100-F1FF, E000-E0FF).';
+};
 let snap = {}, A = null, B = null;
 $('#sweep').onclick = async () => {
   if (!elm) return alert('התחבר קודם');
@@ -57,6 +69,7 @@ $('#sweep').onclick = async () => {
   for (let p = a; p <= b; p++) {
     const req = '22' + p.toString(16).toUpperCase().padStart(4, '0'); const r = await elm.query(req, h);
     if (r.ok) snap[req] = r.data.map(hex2).join(' ');
+    else { const i = r.bytes?.indexOf(0x7F); if (i >= 0 && r.bytes[i + 1] === 0x22 && r.bytes[i + 2] !== 0x31) snap[req] = 'NRC ' + hex2(r.bytes[i + 2]); } // NRC 31 = לא קיים; כל קוד אחר = ה-PID קיים אך נדחה
     $('#out').textContent = `סורק ${req}… נמצאו ${Object.keys(snap).length}\n` + Object.entries(snap).map(([k, v]) => `${k}: ${v}`).join('\n');
   }
   paused = false; $('#out').textContent += '\nסיום. לחץ "תמונה A/B".';
