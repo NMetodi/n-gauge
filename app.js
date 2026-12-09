@@ -36,7 +36,7 @@ let start = async function (adapter) {
   try { elm = adapter; await elm.connect(); $('#st').textContent = 'מחובר: ' + elm.name; $('#dot').classList.add('on'); loop(); }
   catch (e) { $('#st').textContent = 'שגיאה: ' + e.message; }
 };
-$('#bt').onclick = () => navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב בלבד (לא ב-iOS Safari).');
+$('#bt').onclick = () => navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב. באייפון: פתח את הכתובת בדפדפן Bluefy.');
 $('#demo').onclick = () => start(new ElmDemo(log));
 async function loop() {
   if (running) return; running = true;
@@ -56,7 +56,9 @@ async function loop() {
       cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim); if (num) trackLimit(g, v, lim);
     }
     loop.n = (loop.n || 0) + 1;
-    updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
+    let direct = false;
+    if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); const x = r.ok ? r.data[gearPid.i] : null; if (x != null) { cells.gear.textContent = x; rowv.gear = x; direct = true; } }
+    if (!direct) updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
     if (rec) rows.push([Date.now(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? '')]);
     $('#rows').textContent = rows.slice(-30).map(r => r.join(',')).join('\n');
   }
@@ -115,6 +117,12 @@ function updateGear(rpm, spd) {
 $('#gsave').onclick = () => { if (!curRatio) return alert('צריך סל״ד ומהירות (מעל 8 קמ״ש)'); ratios[$('#gn').value] = curRatio; localStorage.setItem('gearRatios', JSON.stringify(ratios)); drawRatios(); };
 $('#gclr').onclick = () => { ratios = {}; localStorage.removeItem('gearRatios'); drawRatios(); };
 drawRatios();
+// ----- הילוך ישיר: PID שהמשתמש מצא בגילוי (לא מומצא; אין PID מאומת) -----
+let gearPid = JSON.parse(localStorage.getItem('gearPid') || 'null');
+const drawGearPid = () => $('#gpinfo').textContent = gearPid ? `פעיל: ${gearPid.header} ${gearPid.req} בית ${gearPid.i}` : 'לא מוגדר – ההילוך מוערך מסל״ד/מהירות';
+$('#gpid').onclick = () => { const req = $('#req').value.trim().toUpperCase(); if (!/^([0-9A-F]{2})+$/.test(req)) return alert('הזן בקשה תקינה בשדה הבקשה'); gearPid = { header: $('#hdr').value.trim().toUpperCase() || '7E1', req, i: +$('#gbyte').value || 0 }; localStorage.setItem('gearPid', JSON.stringify(gearPid)); drawGearPid(); };
+$('#gpclr').onclick = () => { gearPid = null; localStorage.removeItem('gearPid'); drawGearPid(); };
+drawGearPid();
 // ----- מסך דלוק + חיבור מחדש -----
 async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch { } }
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && elm && keepAwake());

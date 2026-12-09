@@ -64,6 +64,9 @@ pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;
 <div class="row"><button class="sec" id="snapA">תמונה A</button><button class="sec" id="snapB">תמונה B</button><button id="diff">השווה</button></div>
 <p><small>השוואה: סרוק → "תמונה A" במצב אחד → החלף מצב → סרוק → "תמונה B" → השווה. בתים ששונו הם מועמדים.</small></p>
 <pre id="out"></pre></div>
+<h2>הילוך ישיר מה-TCU</h2>
+<div class="card"><small>אחרי שמצאת PID של הילוך (כותרת ובקשה בשדות למעלה), הזן אינדקס בית (0 = הבית הראשון אחרי ההד) ושמור. מעכשיו Live Data יציג את הערך הגולמי של הבית במקום ההערכה.</small>
+<div class="row"><input id="gbyte" type="number" min="0" value="0" style="max-width:80px"><button id="gpid">שמור מהשדות למעלה</button><button class="sec" id="gpclr">נקה</button></div><small id="gpinfo"></small></div>
 <h2>כיול הילוך</h2>
 <div class="card"><small>נסע בהילוך קבוע, בחר מספר ולחץ שמור</small><div class="row"><input id="gn" type="number" min="1" max="8" value="1" style="max-width:80px"><button id="gsave">שמור יחס נוכחי</button><button class="sec" id="gclr">אפס</button></div><small id="gtab"></small></div>
 <h2>הקלטה</h2>
