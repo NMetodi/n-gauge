@@ -1,5 +1,5 @@
 import { ElmBle, ElmDemo, hex2 } from './elm.js';
-import { GAUGES, LIMITS } from './pids.js';
+import { GAUGES, LIMITS, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtcs } from './pids.js';
 const $ = s => document.querySelector(s);
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
@@ -89,3 +89,26 @@ async function keepAwake() { try { await navigator.wakeLock?.request('screen'); 
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && elm && keepAwake());
 const _start = start; start = async a => { await keepAwake(); return _start(a); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// ----- Misfire -----
+async function readMisfire() {
+  if (!elm) return alert('התחבר קודם');
+  paused = true; await new Promise(r => setTimeout(r, 800)); const lines = [];
+  try {
+    for (const [mid, name] of MISFIRE_MIDS) {
+      const r = await elm.query('06' + mid, '7DF');
+      if (!r.ok) { lines.push(`${name}: ${r.error || 'לא נתמך'}`); continue; }
+      const t = parseMode06(r.data).filter(x => TID_NAMES[x.tid]).map(x => `${TID_NAMES[x.tid]}=${x.value}`);
+      lines.push(`${name}: ${t.join(' · ') || 'אין נתון'}`);
+    }
+    for (const [m, label] of [['03', 'שגיאות שמורות'], ['07', 'ממתינות']]) {
+      const r = await elm.query(m, '7DF');
+      const codes = r.ok ? decodeDtcs(r.data) : [];
+      lines.push(`${label}: ${r.ok ? (codes.join(', ') || 'אין') : (r.error || '?')}`);
+      if (codes.some(c => /^P030/.test(c))) lines.push('⚠ זוהה misfire (P030x)');
+    }
+  } finally { paused = false; }
+  $('#mfout').textContent = lines.join('\n');
+}
+$('#mf').onclick = readMisfire;
+setInterval(() => $('#mfauto').checked && elm && readMisfire(), 15000);

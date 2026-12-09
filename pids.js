@@ -31,3 +31,26 @@ export const GAUGES = [
 
 // ערך מעל הסף נצבע באדום
 export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60, tpFL: 45, tpFR: 45, tpRL: 45, tpRR: 45, ttFL: 70, ttFR: 70, ttRL: 70, ttRR: 70 };
+
+// ---- Misfire ----
+// Mode 06 על CAN: MID A1=כללי, A2..A5 = צילינדרים 1-4. TID 0B = ממוצע 10 מחזורי נסיעה, 0C = מחזור נוכחי
+export const MISFIRE_MIDS = [['A1', 'כללי'], ['A2', 'צילינדר 1'], ['A3', 'צילינדר 2'], ['A4', 'צילינדר 3'], ['A5', 'צילינדר 4']];
+export const TID_NAMES = { 0x0B: 'ממוצע 10 מחזורים', 0x0C: 'מחזור נוכחי' };
+export function parseMode06(d) {
+  const out = [];
+  for (let i = 0; i + 8 <= d.length; i += 8) {
+    const w = (k) => d[i + k] * 256 + d[i + k + 1];
+    out.push({ tid: d[i], uas: d[i + 1], value: w(2), min: w(4), max: w(6) });
+  }
+  return out;
+}
+export function decodeDtcs(d) {
+  if (d.length % 2 === 1 && d[0] === (d.length - 1) / 2) d = d.slice(1);   // בית ספירה ב-CAN
+  const codes = [];
+  for (let i = 0; i + 1 < d.length; i += 2) {
+    if (!d[i] && !d[i + 1]) continue;
+    const L = 'PCBU'[d[i] >> 6], n1 = (d[i] >> 4) & 3, h = n => n.toString(16).toUpperCase();
+    codes.push(`${L}${n1}${h(d[i] & 15)}${h(d[i + 1] >> 4)}${h(d[i + 1] & 15)}`);
+  }
+  return codes;
+}
