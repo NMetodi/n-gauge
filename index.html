@@ -19,13 +19,14 @@ h2{font-size:13px;letter-spacing:.04em;color:var(--mut);margin:22px 4px 8px;font
 .g .u{font-size:13px;color:var(--mut);direction:ltr;text-align:right}.hero .v{font-size:40px}
 .g:has(.hot){border-color:var(--bad)}.g:has(.warn){border-color:var(--warn)}
 .hot{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--ok)}
-.chip{display:inline-block;white-space:nowrap;margin-top:2px;font-style:normal;font-size:10px;border-radius:6px;padding:1px 6px;margin-right:6px;background:#3a2f12;color:var(--warn)}.chip.unknown{background:#3a1616;color:var(--bad)}
+.chip{display:inline-block;white-space:nowrap;margin-top:2px;font-style:normal;font-size:11px;border-radius:6px;padding:1px 6px;margin-right:6px;background:#3a2f12;color:var(--warn)}.chip.unknown{background:#3a1616;color:var(--bad)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 table{width:100%;border-collapse:collapse;text-align:center}th{color:var(--mut);font-size:12px;font-weight:500;padding:4px}td{padding:8px 4px;border-top:1px solid var(--line);font-size:20px;font-weight:600}td:first-child{text-align:right;font-size:14px;font-weight:400}
 .codes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.code{background:#3a1616;color:var(--bad);border-radius:8px;padding:6px 10px;font:600 16px monospace;direction:ltr}
 .code small{display:block;font:11px system-ui;color:var(--fg);direction:rtl}
 ul.ev{list-style:none;margin:0;padding:0}.ev li{background:var(--card);border:1px solid var(--line);border-right:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .ev li.misfire,.ev li.dtc{border-right-color:var(--bad)}.ev b{display:block;font-size:13px;color:var(--mut);font-weight:500}.ev time{font-size:12px;color:var(--mut)}
+.ol{font-weight:700;border-radius:8px;padding:6px 10px;background:var(--line);color:var(--mut)}.ol.on{background:#12351f;color:var(--ok)}.ol.off{background:#3a1616;color:var(--bad)}
 .empty{color:var(--mut);text-align:center;padding:24px 0}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:14px 4px;font-size:14px}nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
@@ -34,10 +35,15 @@ pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;
 .row{display:flex;gap:6px;margin:8px 0;align-items:center}.hide{display:none}small{color:var(--mut)}
 </style></head><body>
 <header><h1><span class="dot" id="dot"></span>N-Gauge <span id="st">לא מחובר</span></h1>
-<button id="bt">חבר ELM327</button><button class="sec" id="demo">דמו</button></header>
+<span class="ol" id="ol" title="">OL</span><button id="bt">חבר ELM327</button><button class="sec" id="demo">דמו</button></header>
 <main>
 <section id="live">
 <div class="grid hero" id="hero"></div>
+<h2>בוסט ולימוד אוקטן</h2>
+<div class="grid"><div class="g"><div class="n">בוסט <i class="chip">לא מאומת</i></div><div class="v" id="v-boost">--</div><div class="u">psi</div></div>
+<div class="g"><div class="n">שיא מאז התדלוק</div><div class="v" id="peak">--</div><div class="u">psi</div></div></div>
+<div class="row"><button class="sec" id="peakclr">תדלקתי – אפס</button><small id="oltxt" style="flex:1"></small></div>
+<small>לימוד: הילוך 8 (DCT) או 6 (ידני), 110-120 קמ״ש, 7-10 דקות. OL ירוק = שיא בוסט מעל 16.5 psi, אדום = בסביבות 15 (לא מלומד), אפור = עוד לא נמדד בוסט מלא. הערכה לפי דיווחי בעלים, לא קריאה ישירה מהרכב.</small>
 <h2>טמפרטורות</h2><div class="grid" id="temps"></div>
 <h2>נוק (KNOCK)</h2><div class="card"><table id="knock"></table></div>
 <small><span class="chip">לא מאומת</span> PID מהפורומים, עוד לא נבדק ב-N · <span class="chip unknown">חסר</span> אין PID. אדום = מעל הסף.</small>

@@ -1,5 +1,5 @@
 import { ElmBle, ElmDemo, hex2 } from './elm.js';
-import { GAUGES, LIMITS, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtcs } from './pids.js';
+import { GAUGES, LIMITS, OCTANE, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtcs } from './pids.js';
 const $ = s => document.querySelector(s);
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
@@ -9,7 +9,7 @@ const tile = g => `<div class="g"><div class="n">${g.name}${g.status === 'std' ?
 $('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => tile(byId(id))).join('');
 $('#temps').innerHTML = ['oil', 'oil2', 'iat', 'iat2', 'atf'].map(id => tile(byId(id))).join('');
 $('#knock').innerHTML = '<tr><th></th><th>Retard</th><th>Learning</th></tr>' + [0, 1, 2, 3].map(c => `<tr><td>צילינדר ${c + 1}</td><td id="v-kr${c}">--</td><td id="v-kl${c}">--</td></tr>`).join('');
-for (const g of GAUGES) cells[g.id] = $('#v-' + g.id);
+for (const g of GAUGES) cells[g.id] = $('#v-' + g.id) || document.createElement('div'); // map/baro ללא אריח
 // ----- היסטוריית חריגות (נשמרת ב-localStorage) -----
 let hist = JSON.parse(localStorage.getItem('ngHist') || '[]'); const alarms = {};
 const EV_TITLE = { temp: 'חריגת טמפרטורה', misfire: 'Misfire', dtc: 'קוד תקלה חדש' };
@@ -52,7 +52,7 @@ async function loop() {
     if (paused) { await new Promise(r => setTimeout(r, 200)); continue; }
     cache.clear(); const rowv = {};
     for (const g of GAUGES.filter(g => g.req)) {
-      const slow = g.group === 'knock' || g.id === 'atf';
+      const slow = g.group === 'knock' || g.id === 'atf' || g.id === 'baro';
       if (slow && (loop.n = (loop.n || 0)) % 20 !== 0 && g.last !== undefined) { cells[g.id].textContent = g.last; continue; }
       const key = (g.header || '7DF') + g.req;
       if (!cache.has(key)) cache.set(key, await elm.query(g.req, g.header));
@@ -63,6 +63,7 @@ async function loop() {
       cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim); if (num) trackLimit(g, v, lim);
     }
     loop.n = (loop.n || 0) + 1;
+    boostStep(byId('map').last, byId('baro').last, byId('rpm').last);
     let direct = false;
     if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); const x = r.ok ? r.data[gearPid.i] : null; if (x != null) { cells.gear.textContent = x; rowv.gear = x; direct = true; } }
     if (!direct) updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
@@ -125,6 +126,21 @@ function updateGear(rpm, spd) {
 $('#gsave').onclick = () => { if (!curRatio) return alert('צריך סל״ד ומהירות (מעל 8 קמ״ש)'); ratios[$('#gn').value] = curRatio; localStorage.setItem('gearRatios', JSON.stringify(ratios)); drawRatios(); };
 $('#gclr').onclick = () => { ratios = {}; localStorage.removeItem('gearRatios'); drawRatios(); };
 drawRatios();
+// ----- בוסט ו-OL: שיא הבוסט מאז התדלוק (נשמר; מאפסים ידנית בתדלוק) -----
+let peak = +localStorage.getItem('boostPeak') || 0;
+function drawOl() {
+  const st = peak >= OCTANE.learned ? 'on' : peak >= OCTANE.seen ? 'off' : '';
+  $('#ol').className = 'ol ' + st; $('#peak').textContent = peak ? peak : '--';
+  $('#oltxt').textContent = st === 'on' ? 'מלומד' : st === 'off' ? 'לא מלומד' : 'אין עדיין בוסט מלא';
+}
+function boostStep(map, baro, rpm) {
+  if (typeof map !== 'number' || typeof baro !== 'number') return;
+  const b = Math.round((map - baro) / 6.895 * 10) / 10; cells.boost.textContent = b;
+  if (rpm > OCTANE.minRpm && b > peak && b < OCTANE.maxPsi) { peak = b; localStorage.setItem('boostPeak', peak); }
+  drawOl();
+}
+$('#peakclr').onclick = () => { peak = 0; localStorage.removeItem('boostPeak'); drawOl(); };
+drawOl();
 // ----- הילוך ישיר: PID שהמשתמש מצא בגילוי (לא מומצא; אין PID מאומת) -----
 let gearPid = JSON.parse(localStorage.getItem('gearPid') || 'null');
 const drawGearPid = () => $('#gpinfo').textContent = gearPid ? `פעיל: ${gearPid.header} ${gearPid.req} בית ${gearPid.i}` : 'לא מוגדר – ההילוך מוערך מסל״ד/מהירות';

@@ -112,6 +112,8 @@ export class ElmDemo {
       case '010D': return B(Math.round(w * 160));
       case '21A0': return B(40 + 95 + Math.round(w * 50));
       case '3E00': return header === '7E1' ? B(0x7E, 0) : header === '7E0' ? B(0x7E, 0) : { ok: false, error: 'NO DATA', bytes: [] };
+      case '010B': return B(Math.round(100 + w * 125));
+      case '0133': return B(100);
       case '03': return B(2, 0x03, 0x01, 0x03, 0x02);
       case '07': return B(0);
       case '06A2': case '06A3': case '06A4': case '06A5': { const n = req === '06A3' ? 2 : 0; return B(0x0B, 0x24, 0, n, 0, 0, 0, 10, 0x0C, 0x24, 0, n ? 1 : 0, 0, 0, 0, 10); }

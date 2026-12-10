@@ -11,6 +11,10 @@ export const GAUGES = [
   { id: 'iat',  name: 'יניקת אוויר', unit: '°C', req: '010F', status: 'std', f: T(0) },
   { id: 'rpm',  name: 'סל״ד', unit: 'rpm', req: '010C', status: 'std', f: d => (d[0] * 256 + d[1]) / 4 },
   { id: 'spd',  name: 'מהירות', unit: 'קמ״ש', req: '010D', status: 'std', f: d => d[0] },
+  // בוסט מחושב: MAP (010B) פחות לחץ ברומטרי (0133). לא אומת ב-N
+  { id: 'map',  name: 'MAP', unit: 'kPa', req: '010B', status: 'std', f: d => d[0] },
+  { id: 'baro', name: 'ברומטרי', unit: 'kPa', req: '0133', status: 'std', f: d => d[0] },
+  { id: 'boost', name: 'בוסט', unit: 'psi', req: null, status: 'community', derived: true },
   { id: 'gear', name: 'הילוך (הערכה)', unit: '', req: null, status: 'unknown', derived: true,
     note: 'מחושב מסל״ד/מהירות לפי כיול (ראה למטה). PID ישיר מה-TCU עוד לא נמצא' },
   { id: 'atf',  name: 'טמפ׳ שמן גיר', unit: '°C', req: '21A0', header: '7E1', status: 'community', f: T(0),
@@ -24,6 +28,8 @@ export const GAUGES = [
     note: 'אין PID אוקטן. עקוב אחרי Knock Learning למעלה; אחרת השוואת תמונות מצב' },
 ];
 
+// חיווי לימוד אוקטן (OL) לפי שיא בוסט. דיווחי בעלים: לפני לימוד ~15 psi, אחרי ~17-19. לא נמצא PID ישיר
+export const OCTANE = { learned: 16.5, seen: 14, minRpm: 2500, maxPsi: 30 };
 // ערך מעל הסף נצבע באדום
 export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60 };
 
