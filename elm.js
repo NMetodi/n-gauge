@@ -32,9 +32,13 @@ const KNOWN_SERVICES = [0xfff0, 0xffe0, 0x18f0, 0xfffe, 0xffb0, 0xae00, 0xfe00,
   '0000fff0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
 
 export class ElmBle {
-  constructor(log = () => {}) { this.log = log; this.buf = ''; this.waiter = null; this.q = Promise.resolve(); this.header = null; }
+  constructor(log = () => {}) { this.log = log; this.buf = ''; this.waiter = null; this.q = Promise.resolve(); this.header = null; this.down = false; this.manual = false; this.onState = () => {}; }
   async connect() {
     this.dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: KNOWN_SERVICES });
+    this.dev.addEventListener('gattserverdisconnected', () => !this.manual && this.reconnect());
+    await this.link(); this.name = this.dev.name;
+  }
+  async link() {
     const srv = await this.dev.gatt.connect();
     let rx, tx;
     for (const s of await srv.getPrimaryServices()) {
@@ -46,16 +50,26 @@ export class ElmBle {
       if (rx && tx) break;
     }
     if (!rx || !tx) throw new Error('לא נמצאו מאפייני קריאה/כתיבה בהתקן (ייתכן שזה ELM327 קלאסי / לא BLE)');
-    this.tx = tx; await rx.startNotifications();
+    this.tx = tx; this.buf = ''; this.waiter = null; this.header = null; await rx.startNotifications();
     rx.addEventListener('characteristicvaluechanged', e => this.onData(new TextDecoder().decode(e.target.value)));
-    this.name = this.dev.name;
     for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATCAF1', 'ATSP0']) await this.raw(c, 4000);
+  }
+  // חיבור מחדש אחרי נפילה: עד ~60 ניסיונות, כל 2 שניות. בזמן הנפילה raw/query מחזירים שגיאה מיד
+  async reconnect() {
+    if (this.down) return; this.down = true; this.onState('reconnecting');
+    for (let i = 0; i < 60 && !this.manual; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      this.relinking = true;
+      try { await this.link(); this.down = false; this.onState('connected'); return; } catch (e) { this.log('reconnect', e.message); } finally { this.relinking = false; }
+    }
+    this.lost = true; this.onState('lost'); // down נשאר true: בקשות נכשלות מיד
   }
   onData(t) {
     this.buf += t;
     if (this.buf.includes('>') && this.waiter) { const w = this.waiter; this.waiter = null; w(this.buf.replace(/>/g, '')); this.buf = ''; }
   }
   raw(cmd, timeout = 3000) {
+    if (this.down && !this.relinking) return Promise.resolve('ERROR DISCONNECTED');
     const run = () => new Promise(async (resolve) => {
       this.buf = '';
       const t = setTimeout(() => { this.waiter = null; resolve('TIMEOUT'); }, timeout);
@@ -79,7 +93,7 @@ export class ElmBle {
     const data = payload(req, r.bytes);
     return data ? { ok: true, data, bytes: r.bytes } : { ok: false, error: 'תשובה לא תואמת', bytes: r.bytes };
   }
-  disconnect() { this.dev?.gatt?.connected && this.dev.gatt.disconnect(); }
+  disconnect() { this.manual = true; this.dev?.gatt?.connected && this.dev.gatt.disconnect(); }
 }
 
 // מתאם דמו כדי לבדוק את הממשק בלי רכב

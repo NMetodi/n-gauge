@@ -32,8 +32,14 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   TABS.forEach(t => $('#' + t).classList.toggle('hide', t !== b.dataset.t));
   if (b.dataset.t === 'tools') $('#out').textContent = consoleLog.slice(-60).join('\n');
 });
+const CONN = { connected: ['מחובר: ', true], reconnecting: ['החיבור נפל – מתחבר מחדש…', false], lost: ['החיבור אבד – לחץ "חבר"', false] };
+function setConn(s) {
+  $('#st').textContent = CONN[s][0] + (s === 'connected' ? elm.name : ''); $('#dot').classList.toggle('on', CONN[s][1]);
+}
 let start = async function (adapter) {
-  try { elm = adapter; await elm.connect(); $('#st').textContent = 'מחובר: ' + elm.name; $('#dot').classList.add('on'); loop(); }
+  try {
+    elm = adapter; await elm.connect(); setConn('connected'); elm.onState = setConn; loop();
+  }
   catch (e) { $('#st').textContent = 'שגיאה: ' + e.message; }
 };
 $('#bt').onclick = () => navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב. באייפון: פתח את הכתובת בדפדפן Bluefy.');
@@ -41,7 +47,8 @@ $('#demo').onclick = () => start(new ElmDemo(log));
 async function loop() {
   if (running) return; running = true;
   const cache = new Map(); // בקשה משותפת (E001/E00A) נשלחת פעם אחת בסבב
-  while (elm) {
+  while (elm && !elm.lost) {
+    if (elm.down) { await new Promise(r => setTimeout(r, 500)); continue; }
     if (paused) { await new Promise(r => setTimeout(r, 200)); continue; }
     cache.clear(); const rowv = {};
     for (const g of GAUGES.filter(g => g.req)) {
@@ -62,6 +69,7 @@ async function loop() {
     if (rec) rows.push([Date.now(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? '')]);
     $('#rows').textContent = rows.slice(-30).map(r => r.join(',')).join('\n');
   }
+  running = false;
 }
 // ----- גילוי -----
 async function manual() {
