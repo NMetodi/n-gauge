@@ -221,14 +221,15 @@ $('#gsave').onclick = () => { if (!curRatio) return alert('צריך סל״ד ו�
 $('#gclr').onclick = () => { ratios = {}; localStorage.removeItem('gearRatios'); drawRatios(); };
 drawRatios();
 // ----- כיול מהירות: מקדם על 010D (חל גם על הקלטה, מאמן והילוך) -----
-let spdK = +localStorage.getItem('spdK') || 1;
-const drawSpdK = () => $('#stab').textContent = spdK === 1 ? 'ללא כיול' : `מקדם ×${spdK.toFixed(3)} (${spdK > 1 ? '+' : ''}${((spdK - 1) * 100).toFixed(1)}%)`;
+const SPD_K_DEF = 110 / 104; // נמדד ב-Elantra N: האפליקציה 104 כשהמד ו-Waze 110
+let spdK = +localStorage.getItem('spdK') || SPD_K_DEF;
+const drawSpdK = () => $('#stab').textContent = spdK === 1 ? 'ללא כיול' : spdK === SPD_K_DEF ? `ברירת מחדל ×${spdK.toFixed(3)} (+5.8%, לפי Waze)` : `מקדם ×${spdK.toFixed(3)} (${spdK > 1 ? '+' : ''}${((spdK - 1) * 100).toFixed(1)}%)`;
 $('#ssave').onclick = () => {
   const a = +$("#sa").value, b = +$("#sb").value, k = spdK * b / a; // לפי מה שמוצג עכשיו, גם אחרי כיול קודם
   if (!(a > 20 && b > 20 && k > 0.8 && k < 1.25)) return alert('הזן שתי מהירויות מעל 20 קמ״ש, בהפרש של עד 20%');
   spdK = k; localStorage.setItem('spdK', k); drawSpdK();
 };
-$('#sclr').onclick = () => { spdK = 1; localStorage.removeItem('spdK'); drawSpdK(); };
+$('#sclr').onclick = () => { spdK = SPD_K_DEF; localStorage.removeItem('spdK'); drawSpdK(); }; // איפוס = חזרה לכיול שנמדד
 drawSpdK();
 // ----- בוסט ו-OL: שיא הבוסט מאז התדלוק (נשמר; מאפסים ידנית בתדלוק) -----
 let peak = +localStorage.getItem('boostPeak') || 0;
