@@ -13,7 +13,7 @@ const cells = {}, byId = id => GAUGES.find(g => g.id === id);
 const chip = g => g.status === 'std' || g.status === 'verified' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`;
 $('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => { const g = byId(id); return `<div class="m"><div class="n">${id === 'gear' ? 'הילוך' : g.name}${chip(g)}</div><div class="v" id="v-${id}">--</div><div class="u">${g.unit}</div></div>`; }).join('');
 // אריח טמפ׳: ערך ראשי + פס עד הסף (LIMITS), וקריאת E001 הלא מאומתת כשורה משנית
-$('#temps').innerHTML = [['oil2'], ['iat', 'iat2'], ['atf']].map(([id, sub]) => { const g = byId(id); return `<div class="t"><div class="n">${g.name}${chip(g)}</div><div class="v"><b id="v-${id}">--</b><span>${g.unit}</span></div><div class="bar"><i id="b-${id}"></i></div>${sub ? `<div class="sub">E001 <b id="v-${sub}">--</b>${chip(byId(sub))}</div>` : `<div class="sub">סף ${LIMITS[id]}${g.unit}</div>`}</div>`; }).join('');
+$('#temps').innerHTML = [['oil2'], ['iat', 'iat2'], ['atf', 'atf2']].map(([id, sub]) => { const g = byId(id); return `<div class="t"><div class="n">${g.name}${chip(g)}</div><div class="v"><b id="v-${id}">--</b><span>${g.unit}</span></div><div class="bar"><i id="b-${id}"></i></div>${sub ? `<div class="sub">${byId(sub).short || 'E001'} <b id="v-${sub}">--</b>${chip(byId(sub))}</div>` : `<div class="sub">סף ${LIMITS[id]}${g.unit}</div>`}</div>`; }).join('');
 $('#knock').innerHTML = [0, 1, 2, 3].map(c => `<div class="k"><div class="n">צילינדר ${c + 1}</div><b id="v-kr${c}">--</b><small>Learn <span id="v-kl${c}">--</span></small></div>`).join('');
 const bars = {}; for (const id in LIMITS) bars[id] = $('#b-' + id);
 for (const g of GAUGES) cells[g.id] = $('#v-' + g.id) || document.createElement('div'); // map/baro ללא אריח
@@ -60,8 +60,8 @@ async function loop() {
     if (paused) { await new Promise(r => setTimeout(r, 200)); continue; }
     cache.clear(); const rowv = {};
     for (const g of GAUGES.filter(g => g.req)) {
-      const slow = g.slow || g.group === 'knock' || g.id === 'atf' || g.id === 'baro';
-      if (slow && (loop.n = (loop.n || 0)) % 20 !== 0 && g.last !== undefined) { cells[g.id].textContent = g.last; continue; }
+      const every = g.every || (g.slow || g.group === 'knock' || g.id === 'baro' ? 20 : 1);
+      if (every > 1 && (loop.n = (loop.n || 0)) % every !== 0 && g.last !== undefined) { cells[g.id].textContent = g.last; continue; }
       const key = (g.header || '7DF') + g.req;
       if (!cache.has(key)) cache.set(key, await elm.query(g.req, g.header));
       const r = cache.get(key);
@@ -77,7 +77,8 @@ async function loop() {
     boostStep(byId('map').last, byId('baro').last, byId('rpm').last);
     coachStep(byId('spd').last, cells.gear.textContent, !!gearPid);
     let direct = false;
-    if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); const x = r.ok ? r.data[gearPid.i] : null; if (x != null) { cells.gear.textContent = x; rowv.gear = x; direct = true; } }
+    if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); if (gearPid.def && !r.ok && ++gearMiss >= 3) { gearPid = null; drawGearPid(); } // ברירת המחדל לא עונה (למשל גיר ידני) – לא מאטים כל סבב
+      const x = r.ok ? r.data[gearPid.i] : null; if (x != null && x <= 8) { cells.gear.textContent = x || 'N'; rowv.gear = x; direct = true; } }
     if (!direct) updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
     // בהקלטה: DID אחד בכל סבב (בסבב) מתוך מה שענה בבדיקת החניה, כדי להצליב אחר כך מול סל״ד/מהירות/בוסט
     let didReq = '', didHex = '';
@@ -123,7 +124,7 @@ async function sweepRange(h, a, b, show = () => {}, mode = '22') {
   }
   return res;
 }
-let abort = false;
+let abort = false, tcuTxt = '';
 let didList = null, didIdx = 0;
 // DIDs של המנוע שענו בבדיקת החניה האחרונה; ארוכים מ-120 בתים מדולגים (איטיים, ונראים כטבלאות)
 const didsToLog = () => didList ??= report ? Object.entries(report.sweeps).filter(([k]) => k.startsWith('7E0')).flatMap(([, v]) => Object.entries(v).filter(([, d]) => !d.startsWith('NRC') && d.split(' ').length <= 120).map(([p]) => p)) : [];
@@ -138,7 +139,7 @@ $('#sweep').onclick = async () => {
 };
 // ----- בדיקה ברכב עומד: הכול פעם אחת, לדוח שנשלח לניתוח -----
 // בלי Mode 09 ובלי F1xx (שם ה-VIN) – לא אוספים נתונים אישיים
-const CANDIDATES = [['7E0', '22E001'], ['7E0', '22E00A'], ['7E0', '22E019'], ['7E0', '22E021'], ['7E0', '22E003'], ['7A0', '22C00B']];
+const CANDIDATES = [['7E1', '2201A0'], ['7E1', '2201A4'], ['7E1', '2201A5'], ['7E0', '22E001'], ['7E0', '22E00A'], ['7E0', '22E019'], ['7E0', '22E021'], ['7E0', '22E003'], ['7A0', '22C00B']];
 let report = JSON.parse(localStorage.getItem('parkReport') || 'null'), noise = new Set(report?.noise || []);
 $('#park').onclick = async e => {
   if (!elm) return alert('התחבר קודם');
@@ -151,6 +152,12 @@ $('#park').onclick = async e => {
     for (const p of ['0100', '0120', '0140', '010C', '010D', '0105', '010B', '0133', '010E', '0111', '0170', '01A0', '01A4']) { const r = await elm.query(p); R.mode01[p] = r.ok ? r.data.map(hex2).join(' ') : r.error; }
     st('PIDs מועמדים…');
     for (const [h, p] of CANDIDATES) { const r = await elm.query(p, h); R.candidates[h + ' ' + p] = r.ok ? r.data.map(hex2).join(' ') : r.error + ' ' + (r.bytes?.map(hex2).join(' ') || ''); }
+    // פענוח הגיר לפי OBDb, כדי לראות מיד אם עובד (ברכב עומד על P: הילוך 0, טמפ׳ קרובה לטמפ׳ השמן אחרי נסיעה)
+    const tb = k => (R.candidates[k] || '').split(' ').map(x => parseInt(x, 16));
+    const a5 = tb('7E1 2201A5'), a4 = tb('7E1 2201A4');
+    R.tcu = { atf1: a5[6] - 40, atf2: a5[7] - 40, odd: a5[4], even: a5[5], gear: a4[27] };
+    tcuTxt = Number.isNaN(R.tcu.atf1) ? 'גיר: 2201A5 לא ענה' : `גיר: שמן ${R.tcu.atf1}/${R.tcu.atf2}°C, הילוך ${R.tcu.gear} (צירים ${R.tcu.odd}/${R.tcu.even})`;
+    st(tcuTxt);
     st('מחפש ECUs…');
     for (const h of ['7E0', '7E1', '7E2', '7E3', '7A0', '7B0', '7C0', '7D0']) { const r = await elm.query('3E00', h); R.ecus[h] = r.ok ? 'חי' : r.bytes?.length ? 'דחה ' + r.bytes.map(hex2).join(' ') : '—'; }
     // E0xx/E1xx = מנוע; 01xx ו-Mode 21 = טווחים נפוצים ביחידות גיר של Hyundai/Kia (7E1 לא ענה ב-E0xx)
@@ -164,7 +171,7 @@ $('#park').onclick = async e => {
     R.aborted = abort; R.raw = consoleLog.slice(-400);
     report = R; noise = new Set(R.noise); didList = null; localStorage.setItem('parkReport', JSON.stringify(R));
     snap = Object.assign({}, ...Object.values(R.sweeps)); // מוכן גם כ"תמונה A"
-    st(`${abort ? 'נעצר. ' : ''}סיום: ${Object.values(R.ecus).filter(v => v !== '—').length} ECUs, ${Object.keys(snap).length} PIDs, ${R.noise.length} משתנים לבד. לחץ "שתף דוח".`);
+    st(`${abort ? 'נעצר. ' : ''}סיום: ${Object.values(R.ecus).filter(v => v !== '—').length} ECUs, ${Object.keys(snap).length} PIDs, ${R.noise.length} משתנים לבד. ${tcuTxt}. לחץ "שתף דוח".`);
   } catch (err) { st('שגיאה: ' + err.message); }
   finally { paused = false; e.target.textContent = 'התחל בדיקה'; }
 };
@@ -270,8 +277,10 @@ function drawCoach(msg) {
 }
 drawOl();
 // ----- הילוך ישיר: PID שהמשתמש מצא בגילוי (לא מומצא; אין PID מאומת) -----
-let gearPid = JSON.parse(localStorage.getItem('gearPid') || 'null');
-const drawGearPid = () => $('#gpinfo').textContent = gearPid ? `פעיל: ${gearPid.header} ${gearPid.req} בית ${gearPid.i}` : 'לא מוגדר – ההילוך מוערך מסל״ד/מהירות';
+// ברירת מחדל: OBDb (Elantra 2025+ DCT) 7E1 2201A4 בית 27. אם לא עונה – חוזרים להערכה מסל״ד/מהירות
+let gearMiss = 0;
+let gearPid = JSON.parse(localStorage.getItem('gearPid') || 'null') ?? { header: '7E1', req: '2201A4', i: 27, def: true };
+const drawGearPid = () => $('#gpinfo').textContent = gearPid ? `פעיל${gearPid.def ? ' (ברירת מחדל, לא מאומת)' : ''}: ${gearPid.header} ${gearPid.req} בית ${gearPid.i}` : 'לא מוגדר – ההילוך מוערך מסל״ד/מהירות';
 $('#gpid').onclick = () => { const req = $('#req').value.trim().toUpperCase(); if (!/^([0-9A-F]{2})+$/.test(req)) return alert('הזן בקשה תקינה בשדה הבקשה'); gearPid = { header: $('#hdr').value.trim().toUpperCase() || '7E1', req, i: +$('#gbyte').value || 0 }; localStorage.setItem('gearPid', JSON.stringify(gearPid)); drawGearPid(); };
 $('#gpclr').onclick = () => { gearPid = null; localStorage.removeItem('gearPid'); drawGearPid(); };
 drawGearPid();

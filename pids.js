@@ -17,8 +17,14 @@ export const GAUGES = [
   { id: 'boost', name: 'בוסט', unit: 'psi', req: null, status: 'community', derived: true },
   { id: 'gear', name: 'הילוך (הערכה)', unit: '', req: null, status: 'unknown', derived: true,
     note: 'מחושב מסל״ד/מהירות לפי כיול (ראה למטה). PID ישיר מה-TCU עוד לא נמצא' },
-  { id: 'atf',  name: 'טמפ׳ שמן גיר', unit: '°C', req: '21A0', header: '7E1', status: 'community', f: T(0),
-    note: 'מ-i30 2016 (מנוע/גיר ידני אחר) – כנראה לא יעבוד ב-N, דורש גילוי' },
+  // יחידת גיר DCT: OBDb Hyundai-Elantra (CN7, DCT), 7E1 2201A5 בתים 6/7 −40. לא אומת ב-N; בגיר ידני כנראה אין
+  { id: 'atf',  name: 'טמפ׳ שמן גיר', unit: '°C', req: '2201A5', header: '7E1', status: 'community', every: 3, f: T(6) },
+  { id: 'atf2', name: 'שמן גיר 2', short: 'חיישן 2', unit: '°C', req: '2201A5', header: '7E1', status: 'community', every: 3, f: T(7) },
+  // לאימות ההילוך (בית 27 של 2201A4) ולניתוח: הילוך בציר האי-זוגי/הזוגי ולחצי מצמדים, אותה תשובה (OBDb)
+  { id: 'dct_odd',  name: 'DCT ציר אי-זוגי', unit: '', req: '2201A5', header: '7E1', status: 'community', every: 3, f: d => d[4] },
+  { id: 'dct_even', name: 'DCT ציר זוגי', unit: '', req: '2201A5', header: '7E1', status: 'community', every: 3, f: d => d[5] },
+  { id: 'clu1_bar', name: 'לחץ מצמד 1', unit: 'bar', req: '2201A5', header: '7E1', status: 'community', every: 3, f: d => (d[24] * 256 + d[25]) * 19.53 / 10000 },
+  { id: 'clu2_bar', name: 'לחץ מצמד 2', unit: 'bar', req: '2201A5', header: '7E1', status: 'community', every: 3, f: d => (d[26] * 256 + d[27]) * 19.53 / 10000 },
   // לימוד נוק – הקרוב ביותר ללימוד אוקטן. בתים M..P (12-15) ו-U..X (20-23), מסומן /5 מעלות
   ...[0, 1, 2, 3].flatMap(c => [
     { id: 'kr' + c, name: `נוק Retard צילינדר ${c + 1}`, unit: '°', req: '22E00A', header: '7E0', status: 'community', f: d => ((d[12 + c] << 24) >> 24) / 5, group: 'knock' },
@@ -26,7 +32,7 @@ export const GAUGES = [
   ]),
   // מועמדים ללימוד אוקטן: השתנו בין לפני/אחרי תדלוק (2026-12-29) ולא משתנים לבד. נרשמים בהקלטה, בלי אריח
   { id: 'e01c_41', name: 'E01C בית 41', unit: '', req: '22E01C', header: '7E0', status: 'community', slow: true, f: d => d[41] }, // 20 מלומד → 0 אחרי תדלוק
-  ...['22E01C', '22E01E', '22E013', '22E00A'].map(req => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header: '7E0', status: 'community', slow: true, hex: true })),
+  ...[['7E0', '22E01C'], ['7E0', '22E01E'], ['7E0', '22E013'], ['7E0', '22E00A'], ['7E1', '2201A4'], ['7E1', '2201A5']].map(([header, req]) => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header, status: 'community', slow: true, hex: true })),
   { id: 'oct', name: 'מצב לימוד אוקטן', unit: '', req: null, status: 'unknown',
     note: 'אין PID אוקטן. עקוב אחרי Knock Learning למעלה; אחרת השוואת תמונות מצב' },
 ];
@@ -36,7 +42,7 @@ export const OCTANE = { learned: 16.5, seen: 14, minRpm: 2500, maxPsi: 30,
   // מאמן: טווח מהירות לפי ספר הרכב, יעד 7 דק׳ (המלצת בעלים 7-10), יציאה מהטווח מעל grace שניות מאפסת
   coach: { minKmh: 109, maxKmh: 159, secs: 420, grace: 15 } };
 // ערך מעל הסף נצבע באדום
-export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60 };
+export const LIMITS = { oil: 125, oil2: 125, atf: 120, atf2: 120, iat: 60, iat2: 60 };
 
 // ---- Misfire ----
 // Mode 06 על CAN: MID A1=כללי, A2..A5 = צילינדרים 1-4. TID 0B = ממוצע 10 מחזורי נסיעה, 0C = מחזור נוכחי
