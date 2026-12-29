@@ -22,8 +22,8 @@ h2{font-size:13px;color:var(--mut);margin:20px 2px 8px;font-weight:600}
 .chip{display:inline-block;white-space:nowrap;font-style:normal;font-size:11px;font-weight:600;border-radius:6px;padding:2px 6px;margin-inline-start:6px;vertical-align:1px;background:#33280f;color:var(--warn)}.chip.unknown{background:#33161a;color:var(--bad)}
 .hot{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--ok)}
 /* Live */
-#live{display:grid;gap:10px;grid-template-areas:"lead" "hero" "temps" "knock" "legend"}
-.lead{grid-area:lead;margin:0}.hero{grid-area:hero}.temps{grid-area:temps}.knockc{grid-area:knock;margin:0}.legend{grid-area:legend}
+#live{display:grid;gap:10px;grid-template-areas:"lead" "hero" "temps" "knock" "rec" "legend"}
+.lead{grid-area:lead;margin:0}.hero{grid-area:hero}.temps{grid-area:temps}.knockc{grid-area:knock;margin:0}.legend{grid-area:legend}.recc{grid-area:rec;margin:0}.recc .row{margin:8px 0}
 .lead .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.lbl{font-size:13px;color:var(--mut)}
 .gauge{position:relative;max-width:300px;margin:4px auto 0}.gauge svg{display:block;width:100%;height:auto;direction:ltr}
 .gauge .read{position:absolute;inset:auto 0 4px;text-align:center;direction:ltr}
@@ -69,7 +69,7 @@ pre{background:#05070a;border:1px solid var(--line);padding:10px;border-radius:1
  nav{top:0;left:auto;width:calc(84px + env(safe-area-inset-right));flex-direction:column;border-top:0;border-left:1px solid var(--line);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 0}
  nav button{font-size:12px;padding:6px 2px}nav button.on::after{top:22%;bottom:22%;left:auto;right:0;width:3px;height:auto;border-radius:3px 0 0 3px}
  header{padding-top:8px;padding-bottom:8px}main{max-width:none;padding:10px}
- #live{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"lead hero" "lead temps" "knock knock" "legend legend"}
+ #live{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"lead hero" "lead temps" "knock knock" "rec rec" "legend legend"}
  .gauge{max-width:250px}.gauge .read b{font-size:46px}.m .v{font-size:32px}.t .v b{font-size:26px}
 }
 </style></head><body>
@@ -92,6 +92,7 @@ pre{background:#05070a;border:1px solid var(--line);padding:10px;border-radius:1
 <div class="hero" id="hero"></div>
 <div class="temps" id="temps"></div>
 <div class="card knockc"><span class="lbl">נוק לפי צילינדר (Retard) <i class="chip">לא מאומת</i></span><div class="kg" id="knock"></div></div>
+<div class="card recc"><span class="lbl">הקלטת נסיעה</span><div class="row"><button id="rec">התחל הקלטה</button><button class="sec" id="dl">שתף CSV</button><button class="sec" id="rclr">נקה</button></div><small id="rows">אין הקלטה</small></div>
 <p class="legend">לימוד אוקטן: הילוך 8 (DCT) או 6 (ידני), 110-120 קמ״ש, 7-10 דקות. OL ירוק = שיא מעל 16.5 psi, אדום = כ-15 (לא מלומד), אפור = עוד לא נמדד בוסט מלא. הערכה לפי דיווחי בעלים, לא קריאה מהרכב.</p>
 </section>
 
@@ -127,8 +128,6 @@ pre{background:#05070a;border:1px solid var(--line);padding:10px;border-radius:1
 <div class="row"><input id="gbyte" type="number" min="0" value="0" style="max-width:80px"><button id="gpid">שמור מהשדות למעלה</button><button class="sec" id="gpclr">נקה</button></div><small id="gpinfo"></small></div>
 <h2>כיול הילוך</h2>
 <div class="card"><small>נסע בהילוך קבוע, בחר מספר ולחץ שמור</small><div class="row"><input id="gn" type="number" min="1" max="8" value="1" style="max-width:80px"><button id="gsave">שמור יחס נוכחי</button><button class="sec" id="gclr">אפס</button></div><small id="gtab"></small></div>
-<h2>הקלטה</h2>
-<div class="card"><div class="row"><button id="rec">התחל הקלטה</button><button class="sec" id="dl">הורד CSV</button></div><pre id="rows"></pre></div>
 </section>
 </main>
 <nav><button data-t="live" class="on">Live Data</button><button data-t="faults">Fault Codes</button><button data-t="hist">היסטוריה</button><button data-t="tools">כלים</button></nav>

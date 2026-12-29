@@ -3,7 +3,12 @@ import { GAUGES, LIMITS, OCTANE, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtc
 const $ = s => document.querySelector(s);
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
-let elm = null, running = false, paused = false, rec = false; const rows = [['t', ...GAUGES.filter(g => g.req).map(g => g.id)]];
+let elm = null, running = false, paused = false, rec = false;
+const REC_HEAD = ['time', ...GAUGES.filter(g => g.req).map(g => g.id), 'boost', 'gear', 'coach_s', 'coach_in_window'];
+// נשמר במכשיר כדי שסגירת האפליקציה באמצע נסיעה לא תמחק את ההקלטה
+// shortcut: localStorage מוגבל ל-~5MB (בערך 6-8 שעות), אם צריך יותר – IndexedDB
+let rows = JSON.parse(localStorage.getItem('recRows') || 'null');
+if (rows?.[0]?.join() !== REC_HEAD.join()) rows = [REC_HEAD]; // עמודות השתנו בגרסה חדשה – מתחילים מחדש
 const cells = {}, byId = id => GAUGES.find(g => g.id === id);
 const chip = g => g.status === 'std' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`;
 $('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => { const g = byId(id); return `<div class="m"><div class="n">${id === 'gear' ? 'הילוך' : g.name}${chip(g)}</div><div class="v" id="v-${id}">--</div><div class="u">${g.unit}</div></div>`; }).join('');
@@ -71,8 +76,11 @@ async function loop() {
     let direct = false;
     if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); const x = r.ok ? r.data[gearPid.i] : null; if (x != null) { cells.gear.textContent = x; rowv.gear = x; direct = true; } }
     if (!direct) updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
-    if (rec) rows.push([Date.now(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? '')]);
-    $('#rows').textContent = rows.slice(-30).map(r => r.join(',')).join('\n');
+    if (rec) {
+      rows.push([new Date().toISOString(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? ''), cells.boost.textContent, cells.gear.textContent, Math.round(coach.t), coach.ok ? 1 : 0]);
+      if (rows.length % 10 === 0) saveRows();
+      drawRows();
+    }
   }
   running = false;
 }
@@ -158,8 +166,21 @@ $('#diff').onclick = () => {
   const out = []; for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) if (A[k] !== B[k]) out.push(`${k}: ${A[k] ?? '-'}  →  ${B[k] ?? '-'}${[...noise].some(n => n.endsWith(k)) ? '  (משתנה לבד – כנראה רעש)' : ''}`);
   $('#out').textContent = out.length ? out.join('\n') : 'אין הבדלים';
 };
-$('#rec').onclick = e => { rec = !rec; e.target.textContent = rec ? 'עצור הקלטה' : 'התחל הקלטה'; };
-$('#dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')])); a.download = 'obd-log.csv'; a.click(); };
+function saveRows() { try { localStorage.setItem('recRows', JSON.stringify(rows)); } catch { $('#rows').textContent = 'הזיכרון במכשיר מלא – שתף ונקה'; } }
+function drawRows() {
+  const n = rows.length - 1, min = n ? Math.round((Date.parse(rows[n][0]) - Date.parse(rows[1][0])) / 60000) : 0;
+  $('#rows').textContent = n ? `${n} שורות · ${min} דק׳${rec ? ' · מקליט' : ''}` : 'אין הקלטה';
+}
+$('#rec').onclick = e => { rec = !rec; e.target.textContent = rec ? 'עצור הקלטה' : 'המשך הקלטה'; saveRows(); drawRows(); };
+$('#dl').onclick = async () => {
+  if (rows.length < 2) return alert('אין הקלטה');
+  const f = new File([rows.map(r => r.join(',')).join('\n')], `n-gauge-drive-${rows[1][0].slice(0, 16).replace(/[:T]/g, '-')}.csv`, { type: 'text/csv' });
+  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+};
+$('#rclr').onclick = () => { if (rows.length > 1 && !confirm('למחוק את ההקלטה מהמכשיר?')) return; rows = [REC_HEAD]; localStorage.removeItem('recRows'); if (!rec) $('#rec').textContent = 'התחל הקלטה'; drawRows(); };
+addEventListener('pagehide', () => rec && saveRows());
+drawRows();
 
 // ----- הילוך מוערך: יחס סל״ד/מהירות מכויל בידי המשתמש -----
 let ratios = JSON.parse(localStorage.getItem('gearRatios') || '{}'); let curRatio = null;
@@ -207,7 +228,7 @@ function coachIn(spd, gear, direct) {
 }
 function coachStep(spd, gear, direct) {
   const now = Date.now(), dt = coach.at ? Math.min(5, (now - coach.at) / 1000) : 0; coach.at = now;
-  const [ok, msg] = coachIn(spd, gear, direct), C = OCTANE.coach;
+  const [ok, msg] = coachIn(spd, gear, direct), C = OCTANE.coach; coach.ok = ok;
   if (coach.t >= C.secs) return drawCoach('הנוהל הושלם – בדוק שהבוסט מגיע לפחות ל-17 psi');
   if (ok) { coach.t += dt; coach.out = 0; }
   else if (coach.t > 0 && (coach.out += dt) > C.grace) coach.t = 0;
