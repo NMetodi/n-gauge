@@ -135,7 +135,7 @@ $('#park').onclick = async e => {
   try {
     for (const c of ['ATI', 'ATDPN', 'ATRV']) R.info[c] = String(await elm.raw(c)).replace(/>/g, '').trim();
     st('Mode 01…');
-    for (const p of ['0100', '0120', '0140', '010C', '010D', '0105', '010B', '0133', '010E', '0111', '0170']) { const r = await elm.query(p); R.mode01[p] = r.ok ? r.data.map(hex2).join(' ') : r.error; }
+    for (const p of ['0100', '0120', '0140', '010C', '010D', '0105', '010B', '0133', '010E', '0111', '0170', '01A0', '01A4']) { const r = await elm.query(p); R.mode01[p] = r.ok ? r.data.map(hex2).join(' ') : r.error; }
     st('PIDs מועמדים…');
     for (const [h, p] of CANDIDATES) { const r = await elm.query(p, h); R.candidates[h + ' ' + p] = r.ok ? r.data.map(hex2).join(' ') : r.error + ' ' + (r.bytes?.map(hex2).join(' ') || ''); }
     st('מחפש ECUs…');
