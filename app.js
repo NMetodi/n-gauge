@@ -95,23 +95,67 @@ $('#ecus').onclick = async () => {
   $('#out').textContent += '\nהכנס כותרת חיה בשדה למעלה וסרוק טווח 22 (למשל F100-F1FF, E000-E0FF).';
 };
 let snap = {}, A = null, B = null;
+async function sweepRange(h, a, b, show = () => {}) {
+  const res = {};
+  for (let p = a; p <= b && !abort; p++) {
+    const req = '22' + p.toString(16).toUpperCase().padStart(4, '0'); const r = await elm.query(req, h);
+    if (r.ok) res[req] = r.data.map(hex2).join(' ');
+    else { const i = r.bytes?.indexOf(0x7F); if (i >= 0 && r.bytes[i + 1] === 0x22 && r.bytes[i + 2] !== 0x31) res[req] = 'NRC ' + hex2(r.bytes[i + 2]); } // NRC 31 = לא קיים; כל קוד אחר = ה-PID קיים אך נדחה
+    show(req, res);
+  }
+  return res;
+}
+let abort = false;
 $('#sweep').onclick = async () => {
   if (!elm) return alert('התחבר קודם');
-  const [a, b] = $('#rng').value.split('-').map(s => parseInt(s, 16)); snap = {}; paused = true; await new Promise(r => setTimeout(r, 1500));
-  const h = $('#hdr').value.trim().toUpperCase() || '7E0';
-  for (let p = a; p <= b; p++) {
-    const req = '22' + p.toString(16).toUpperCase().padStart(4, '0'); const r = await elm.query(req, h);
-    if (r.ok) snap[req] = r.data.map(hex2).join(' ');
-    else { const i = r.bytes?.indexOf(0x7F); if (i >= 0 && r.bytes[i + 1] === 0x22 && r.bytes[i + 2] !== 0x31) snap[req] = 'NRC ' + hex2(r.bytes[i + 2]); } // NRC 31 = לא קיים; כל קוד אחר = ה-PID קיים אך נדחה
-    $('#out').textContent = `סורק ${req}… נמצאו ${Object.keys(snap).length}\n` + Object.entries(snap).map(([k, v]) => `${k}: ${v}`).join('\n');
-  }
-  paused = false; $('#out').textContent += '\nסיום. לחץ "תמונה A/B".';
+  const [a, b] = $('#rng').value.split('-').map(s => parseInt(s, 16)); paused = true; abort = false; await new Promise(r => setTimeout(r, 1500));
+  try {
+    snap = await sweepRange($('#hdr').value.trim().toUpperCase() || '7E0', a, b, (req, res) =>
+      $('#out').textContent = `סורק ${req}… נמצאו ${Object.keys(res).length}\n` + Object.entries(res).map(([k, v]) => `${k}: ${v}`).join('\n'));
+  } finally { paused = false; }
+  $('#out').textContent += '\nסיום. לחץ "תמונה A/B".';
+};
+// ----- בדיקה ברכב עומד: הכול פעם אחת, לדוח שנשלח לניתוח -----
+// בלי Mode 09 ובלי F1xx (שם ה-VIN) – לא אוספים נתונים אישיים
+const CANDIDATES = [['7E0', '22E001'], ['7E0', '22E00A'], ['7E0', '22E019'], ['7E0', '22E021'], ['7E0', '22E003'], ['7A0', '22C00B']];
+let report = JSON.parse(localStorage.getItem('parkReport') || 'null'), noise = new Set(report?.noise || []);
+$('#park').onclick = async e => {
+  if (!elm) return alert('התחבר קודם');
+  if (paused) { abort = true; return; }
+  const st = t => $('#parkst').textContent = t, R = { at: new Date().toISOString(), adapter: elm.name, info: {}, mode01: {}, candidates: {}, ecus: {}, sweeps: {}, noise: [] };
+  paused = true; abort = false; e.target.textContent = 'עצור'; await new Promise(r => setTimeout(r, 1500));
+  try {
+    for (const c of ['ATI', 'ATDPN', 'ATRV']) R.info[c] = String(await elm.raw(c)).replace(/>/g, '').trim();
+    st('Mode 01…');
+    for (const p of ['0100', '0120', '0140', '010C', '010D', '0105', '010B', '0133', '010E', '0111', '0170']) { const r = await elm.query(p); R.mode01[p] = r.ok ? r.data.map(hex2).join(' ') : r.error; }
+    st('PIDs מועמדים…');
+    for (const [h, p] of CANDIDATES) { const r = await elm.query(p, h); R.candidates[h + ' ' + p] = r.ok ? r.data.map(hex2).join(' ') : r.error + ' ' + (r.bytes?.map(hex2).join(' ') || ''); }
+    st('מחפש ECUs…');
+    for (const h of ['7E0', '7E1', '7E2', '7E3', '7A0', '7B0', '7C0', '7D0']) { const r = await elm.query('3E00', h); R.ecus[h] = r.ok ? 'חי' : r.bytes?.length ? 'דחה ' + r.bytes.map(hex2).join(' ') : '—'; }
+    for (const h of ['7E0', '7E1', '7E2', '7E3'].filter(h => R.ecus[h] !== '—')) for (const [a, b] of [[0xE000, 0xE0FF], [0xE100, 0xE1FF]]) {
+      const key = `${h} ${a.toString(16).toUpperCase()}`, pass = [];
+      for (const n of [1, 2]) pass.push(await sweepRange(h, a, b, req => st(`סורק ${h} ${req} (מעבר ${n}/2)`)));
+      R.sweeps[key] = pass[0];
+      for (const k of Object.keys(pass[0])) if (pass[0][k] !== pass[1][k]) R.noise.push(h + ' ' + k); // משתנה בלי שינוי מצב = רעש
+    }
+    R.aborted = abort; R.raw = consoleLog.slice(-400);
+    report = R; noise = new Set(R.noise); localStorage.setItem('parkReport', JSON.stringify(R));
+    snap = Object.assign({}, ...Object.values(R.sweeps)); // מוכן גם כ"תמונה A"
+    st(`${abort ? 'נעצר. ' : ''}סיום: ${Object.values(R.ecus).filter(v => v !== '—').length} ECUs, ${Object.keys(snap).length} PIDs, ${R.noise.length} משתנים לבד. לחץ "שתף דוח".`);
+  } catch (err) { st('שגיאה: ' + err.message); }
+  finally { paused = false; e.target.textContent = 'התחל בדיקה'; }
+};
+$('#share').onclick = async () => {
+  if (!report) return alert('הרץ קודם בדיקה');
+  const f = new File([JSON.stringify(report, null, 1)], `n-gauge-report-${report.at.slice(0, 10)}.json`, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 };
 $('#snapA').onclick = () => { A = { ...snap }; $('#out').textContent += '\nA נשמרה'; };
 $('#snapB').onclick = () => { B = { ...snap }; $('#out').textContent += '\nB נשמרה'; };
 $('#diff').onclick = () => {
   if (!A || !B) return alert('שמור A ו-B');
-  const out = []; for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) if (A[k] !== B[k]) out.push(`${k}: ${A[k] ?? '-'}  →  ${B[k] ?? '-'}`);
+  const out = []; for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) if (A[k] !== B[k]) out.push(`${k}: ${A[k] ?? '-'}  →  ${B[k] ?? '-'}${[...noise].some(n => n.endsWith(k)) ? '  (משתנה לבד – כנראה רעש)' : ''}`);
   $('#out').textContent = out.length ? out.join('\n') : 'אין הבדלים';
 };
 $('#rec').onclick = e => { rec = !rec; e.target.textContent = rec ? 'עצור הקלטה' : 'התחל הקלטה'; };
