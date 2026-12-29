@@ -5,10 +5,12 @@ const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
 let elm = null, running = false, paused = false, rec = false; const rows = [['t', ...GAUGES.filter(g => g.req).map(g => g.id)]];
 const cells = {}, byId = id => GAUGES.find(g => g.id === id);
-const tile = g => `<div class="g"><div class="n">${g.name}${g.status === 'std' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`}</div><div class="v" id="v-${g.id}">--</div><div class="u">${g.unit}</div></div>`;
-$('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => tile(byId(id))).join('');
-$('#temps').innerHTML = ['oil', 'oil2', 'iat', 'iat2', 'atf'].map(id => tile(byId(id))).join('');
-$('#knock').innerHTML = '<tr><th></th><th>Retard</th><th>Learning</th></tr>' + [0, 1, 2, 3].map(c => `<tr><td>צילינדר ${c + 1}</td><td id="v-kr${c}">--</td><td id="v-kl${c}">--</td></tr>`).join('');
+const chip = g => g.status === 'std' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`;
+$('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => { const g = byId(id); return `<div class="m"><div class="n">${id === 'gear' ? 'הילוך' : g.name}${chip(g)}</div><div class="v" id="v-${id}">--</div><div class="u">${g.unit}</div></div>`; }).join('');
+// אריח טמפ׳: ערך ראשי + פס עד הסף (LIMITS), וקריאת E001 הלא מאומתת כשורה משנית
+$('#temps').innerHTML = [['oil', 'oil2'], ['iat', 'iat2'], ['atf']].map(([id, sub]) => { const g = byId(id); return `<div class="t"><div class="n">${g.name}${chip(g)}</div><div class="v"><b id="v-${id}">--</b><span>${g.unit}</span></div><div class="bar"><i id="b-${id}"></i></div>${sub ? `<div class="sub">E001 <b id="v-${sub}">--</b>${chip(byId(sub))}</div>` : `<div class="sub">סף ${LIMITS[id]}${g.unit}</div>`}</div>`; }).join('');
+$('#knock').innerHTML = [0, 1, 2, 3].map(c => `<div class="k"><div class="n">צילינדר ${c + 1}</div><b id="v-kr${c}">--</b><small>Learn <span id="v-kl${c}">--</span></small></div>`).join('');
+const bars = {}; for (const id in LIMITS) bars[id] = $('#b-' + id);
 for (const g of GAUGES) cells[g.id] = $('#v-' + g.id) || document.createElement('div'); // map/baro ללא אריח
 // ----- היסטוריית חריגות (נשמרת ב-localStorage) -----
 let hist = JSON.parse(localStorage.getItem('ngHist') || '[]'); const alarms = {};
@@ -60,7 +62,8 @@ async function loop() {
       let v = '--';
       if (r.ok) { try { const x = g.f(r.data); v = x == null || Number.isNaN(x) ? '--' : (Math.round(x * 10) / 10); } catch { } }
       g.last = v; cells[g.id].textContent = v; rowv[g.id] = v; const lim = LIMITS[g.id], num = typeof v === 'number' && lim != null;
-      cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim); if (num) trackLimit(g, v, lim);
+      cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim);
+      const bar = bars[g.id]; if (bar) { bar.style.width = num ? Math.max(0, Math.min(100, v / lim * 100)) + '%' : '0'; bar.className = cells[g.id].className.replace('v', ''); } if (num) trackLimit(g, v, lim);
     }
     loop.n = (loop.n || 0) + 1;
     boostStep(byId('map').last, byId('baro').last, byId('rpm').last);
@@ -128,14 +131,19 @@ $('#gclr').onclick = () => { ratios = {}; localStorage.removeItem('gearRatios');
 drawRatios();
 // ----- בוסט ו-OL: שיא הבוסט מאז התדלוק (נשמר; מאפסים ידנית בתדלוק) -----
 let peak = +localStorage.getItem('boostPeak') || 0;
+const GAUGE_MAX = 25; // psi בקצה הקשת; תצוגה בלבד, לא סף
+const psiAngle = p => Math.max(0, Math.min(1, p / GAUGE_MAX)) * 180 - 90; // -90 = שמאל (0), 90 = ימין
+$('#thr').style.transform = `rotate(${psiAngle(OCTANE.learned)}deg)`; $('#thr').style.transformOrigin = '100px 100px';
 function drawOl() {
   const st = peak >= OCTANE.learned ? 'on' : peak >= OCTANE.seen ? 'off' : '';
   $('#ol').className = 'ol ' + st; $('#peak').textContent = peak ? peak : '--';
+  $('#pk').style.transform = `rotate(${psiAngle(peak)}deg)`; $('#pk').style.opacity = peak ? 1 : 0;
   $('#oltxt').textContent = st === 'on' ? 'מלומד' : st === 'off' ? 'לא מלומד' : 'אין עדיין בוסט מלא';
 }
 function boostStep(map, baro, rpm) {
   if (typeof map !== 'number' || typeof baro !== 'number') return;
   const b = Math.round((map - baro) / 6.895 * 10) / 10; cells.boost.textContent = b;
+  $('#arc').style.strokeDasharray = `${Math.max(0, Math.min(1, b / GAUGE_MAX)) * 100} 100`; $('#arc').style.opacity = b > 0 ? 1 : 0; // קצוות עגולים מציירים נקודה גם ב-0
   if (rpm > OCTANE.minRpm && b > peak && b < OCTANE.maxPsi) { peak = b; localStorage.setItem('boostPeak', peak); }
   drawOl();
 }

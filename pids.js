@@ -9,7 +9,7 @@ export const GAUGES = [
   { id: 'iat2', name: 'יניקה (E001)', unit: '°C', req: '22E001', header: '7E0', status: 'community', f: d => d[33] * 0.75 - 48,
     note: 'מאגר CN7: בית AH*0.75-48' },
   { id: 'iat',  name: 'יניקת אוויר', unit: '°C', req: '010F', status: 'std', f: T(0) },
-  { id: 'rpm',  name: 'סל״ד', unit: 'rpm', req: '010C', status: 'std', f: d => (d[0] * 256 + d[1]) / 4 },
+  { id: 'rpm',  name: 'סל״ד', unit: 'rpm', req: '010C', status: 'std', f: d => Math.round((d[0] * 256 + d[1]) / 4) },
   { id: 'spd',  name: 'מהירות', unit: 'קמ״ש', req: '010D', status: 'std', f: d => d[0] },
   // בוסט מחושב: MAP (010B) פחות לחץ ברומטרי (0133). לא אומת ב-N
   { id: 'map',  name: 'MAP', unit: 'kPa', req: '010B', status: 'std', f: d => d[0] },

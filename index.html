@@ -3,50 +3,94 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d10"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>N-Gauge – נתוני OBD</title>
 <style>
-:root{--bg:#0b0d10;--card:#151a21;--line:#262e39;--fg:#eef2f6;--mut:#8a94a3;--acc:#2bb3ff;--warn:#ffb020;--bad:#ff5a5a;--ok:#3ddc84}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding-bottom:84px}
-button{background:var(--acc);color:#001;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600}
-button.sec{background:var(--card);color:var(--fg);border:1px solid var(--line)}
-header{display:flex;gap:8px;align-items:center;padding:12px;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0;flex:1;display:flex;align-items:center;gap:8px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok)}
-#st{font-size:12px;color:var(--mut);font-weight:400}
-main{padding:12px;max-width:720px;margin:auto}
-h2{font-size:13px;letter-spacing:.04em;color:var(--mut);margin:22px 4px 8px;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid.hero{grid-template-columns:repeat(3,1fr)}
-.g{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
-.g .n{color:var(--mut);font-size:13px;min-height:18px}.g .v{font-size:32px;font-weight:700;direction:ltr;text-align:right;line-height:1.2}
-.g .u{font-size:13px;color:var(--mut);direction:ltr;text-align:right}.hero .v{font-size:40px}
-.g:has(.hot){border-color:var(--bad)}.g:has(.warn){border-color:var(--warn)}
+:root{--bg:#090c11;--card:#111720;--card2:#161e29;--line:#222c39;--fg:#f1f4f8;--mut:#97a3b4;--acc:#4aa8ff;--warn:#ffb43a;--bad:#ff5f5f;--ok:#37d483;--r:16px;color-scheme:dark}
+*{box-sizing:border-box}html{-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+::selection{background:#4aa8ff55}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{background:var(--acc);color:#041320;border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:650;min-height:44px;cursor:pointer;transition:filter .15s}
+button:active{filter:brightness(.85)}button.sec{background:var(--card2);color:var(--fg);border:1px solid var(--line)}
+header{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line)}
+.brand{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}.brand b{font-size:18px;letter-spacing:-.01em}
+.stat{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);min-width:0}#st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:#56606e}.dot.on{background:var(--ok)}
+header button{padding:8px 12px;font-size:14px;min-height:40px}
+.ol{flex:none;font:800 15px/1 system-ui,sans-serif;letter-spacing:.04em;border-radius:10px;padding:11px 12px;border:1.5px solid var(--line);color:var(--mut);direction:ltr}
+.ol.on{border-color:var(--ok);background:#0f2a1c;color:var(--ok)}.ol.off{border-color:var(--bad);background:#2c1214;color:var(--bad)}
+main{padding:12px;max-width:760px;margin:auto}
+h2{font-size:13px;color:var(--mut);margin:20px 2px 8px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.chip{display:inline-block;white-space:nowrap;font-style:normal;font-size:11px;font-weight:600;border-radius:6px;padding:2px 6px;margin-inline-start:6px;vertical-align:1px;background:#33280f;color:var(--warn)}.chip.unknown{background:#33161a;color:var(--bad)}
 .hot{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--ok)}
-.chip{display:inline-block;white-space:nowrap;margin-top:2px;font-style:normal;font-size:11px;border-radius:6px;padding:1px 6px;margin-right:6px;background:#3a2f12;color:var(--warn)}.chip.unknown{background:#3a1616;color:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
-table{width:100%;border-collapse:collapse;text-align:center}th{color:var(--mut);font-size:12px;font-weight:500;padding:4px}td{padding:8px 4px;border-top:1px solid var(--line);font-size:20px;font-weight:600}td:first-child{text-align:right;font-size:14px;font-weight:400}
-.codes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.code{background:#3a1616;color:var(--bad);border-radius:8px;padding:6px 10px;font:600 16px monospace;direction:ltr}
-.code small{display:block;font:11px system-ui;color:var(--fg);direction:rtl}
-ul.ev{list-style:none;margin:0;padding:0}.ev li{background:var(--card);border:1px solid var(--line);border-right:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:8px}
-.ev li.misfire,.ev li.dtc{border-right-color:var(--bad)}.ev b{display:block;font-size:13px;color:var(--mut);font-weight:500}.ev time{font-size:12px;color:var(--mut)}
-.ol{font-weight:700;border-radius:8px;padding:6px 10px;background:var(--line);color:var(--mut)}.ol.on{background:#12351f;color:var(--ok)}.ol.off{background:#3a1616;color:var(--bad)}
+/* Live */
+#live{display:grid;gap:10px;grid-template-areas:"lead" "hero" "temps" "knock" "legend"}
+.lead{grid-area:lead;margin:0}.hero{grid-area:hero}.temps{grid-area:temps}.knockc{grid-area:knock;margin:0}.legend{grid-area:legend}
+.lead .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.lbl{font-size:13px;color:var(--mut)}
+.gauge{position:relative;max-width:300px;margin:4px auto 0}.gauge svg{display:block;width:100%;height:auto;direction:ltr}
+.gauge .read{position:absolute;inset:auto 0 4px;text-align:center;direction:ltr}
+.gauge .read b{display:block;font-size:56px;font-weight:750;line-height:1;letter-spacing:-.02em}.gauge .read span{font-size:14px;color:var(--mut)}
+#arc{transition:stroke-dasharray .45s cubic-bezier(.2,.8,.2,1)}#pk{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.olrow{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.olrow .s{flex:1;min-width:0}.olrow .s b{display:block;font-size:15px}.olrow .s small{display:block}
+.peak{font-size:14px;color:var(--mut)}.peak b{color:var(--fg);font-size:18px}
+.hero{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 12px 10px}
+.m .n{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:4px}
+.m .v{font-size:36px;font-weight:750;line-height:1.1;direction:ltr;text-align:right;letter-spacing:-.02em}.m .u{font-size:12px;color:var(--mut);direction:ltr;text-align:right}
+.temps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.t{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.t:has(.warn){border-color:var(--warn)}.t:has(.hot){border-color:var(--bad)}
+.t .n{font-size:13px;color:var(--mut);line-height:1.25}.t .v{direction:ltr;text-align:right;line-height:1}.t .v b{font-size:30px;font-weight:750}.t .v span{font-size:13px;color:var(--mut);margin-left:2px}
+.bar{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;direction:ltr}.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px;transition:width .45s}
+.bar i.warn{background:var(--warn)}.bar i.hot{background:var(--bad)}
+.t .sub{font-size:12px;color:var(--mut)}.t .sub b{color:var(--fg);direction:ltr;unicode-bidi:isolate}
+.kg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;text-align:center}
+.k{background:var(--card2);border-radius:12px;padding:8px 4px}.k .n{font-size:12px;color:var(--mut)}.k b{display:block;font-size:24px;font-weight:700;direction:ltr}.k small{font-size:12px;color:var(--mut);direction:ltr;display:block}
+.legend{font-size:12px;color:var(--mut)}
+@media (max-width:380px){.temps{grid-template-columns:repeat(2,1fr)}.m .v{font-size:30px}}
+/* Other screens */
+table{width:100%;border-collapse:collapse;text-align:center}th{color:var(--mut);font-size:12px;font-weight:500;padding:4px}td{padding:10px 4px;border-top:1px solid var(--line);font-size:20px;font-weight:650}td:first-child{text-align:right;font-size:14px;font-weight:400}
+.codes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.code{background:#2c1214;border:1px solid #5a2328;color:var(--bad);border-radius:10px;padding:8px 12px;font:700 18px ui-monospace,Menlo,monospace;direction:ltr}
+.code small{display:block;font:500 12px system-ui,sans-serif;color:var(--fg);direction:rtl;margin-top:2px}
+ul.ev{list-style:none;margin:0;padding:0}.ev li{display:grid;grid-template-columns:10px 1fr;column-gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.ev li::before{content:"";grid-row:1/4;width:10px;height:10px;margin-top:4px;border-radius:50%;background:var(--warn)}.ev li.misfire::before,.ev li.dtc::before{background:var(--bad)}
+.ev b{font-size:13px;color:var(--mut);font-weight:600}.ev time{font-size:12px;color:var(--mut)}
 .empty{color:var(--mut);text-align:center;padding:24px 0}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:14px 4px;font-size:14px}nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
-textarea,input{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:14px monospace;direction:ltr}
-pre{background:#000;padding:8px;border-radius:8px;max-height:40vh;overflow:auto;direction:ltr;font-size:12px;white-space:pre-wrap}
-.row{display:flex;gap:6px;margin:8px 0;align-items:center}.hide{display:none}small{color:var(--mut)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:3;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:12px 4px 14px;font-size:14px;font-weight:600;min-height:56px;position:relative}
+nav button.on{color:var(--fg)}nav button.on::after{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--acc)}
+textarea,input{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px ui-monospace,Menlo,monospace;direction:ltr;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc);vertical-align:middle}
+pre{background:#05070a;border:1px solid var(--line);padding:10px;border-radius:10px;max-height:40vh;overflow:auto;direction:ltr;font-size:12px;white-space:pre-wrap}
+.row{display:flex;gap:8px;margin:10px 0;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:90px}.hide{display:none!important}small{color:var(--mut)}code{font-family:ui-monospace,Menlo,monospace;color:var(--fg)}
+/* Landscape in a phone mount: nav becomes a side rail, gauges fit without scrolling */
+@media (orientation:landscape) and (max-height:540px){
+ body{padding-bottom:0;padding-right:calc(84px + env(safe-area-inset-right))}
+ nav{top:0;left:auto;width:calc(84px + env(safe-area-inset-right));flex-direction:column;border-top:0;border-left:1px solid var(--line);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 0}
+ nav button{font-size:12px;padding:6px 2px}nav button.on::after{top:22%;bottom:22%;left:auto;right:0;width:3px;height:auto;border-radius:3px 0 0 3px}
+ header{padding-top:8px;padding-bottom:8px}main{max-width:none;padding:10px}
+ #live{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"lead hero" "lead temps" "knock knock" "legend legend"}
+ .gauge{max-width:250px}.gauge .read b{font-size:46px}.m .v{font-size:32px}.t .v b{font-size:26px}
+}
 </style></head><body>
-<header><h1><span class="dot" id="dot"></span>N-Gauge <span id="st">לא מחובר</span></h1>
-<span class="ol" id="ol" title="">OL</span><button id="bt">חבר ELM327</button><button class="sec" id="demo">דמו</button></header>
+<header><div class="brand"><b>N-Gauge</b><div class="stat"><span class="dot" id="dot"></span><span id="st">לא מחובר</span></div></div>
+<span class="ol" id="ol" title="לימוד אוקטן לפי שיא בוסט">OL</span><button id="bt">חבר</button><button class="sec" id="demo">דמו</button></header>
 <main>
 <section id="live">
-<div class="grid hero" id="hero"></div>
-<h2>בוסט ולימוד אוקטן</h2>
-<div class="grid"><div class="g"><div class="n">בוסט <i class="chip">לא מאומת</i></div><div class="v" id="v-boost">--</div><div class="u">psi</div></div>
-<div class="g"><div class="n">שיא מאז התדלוק</div><div class="v" id="peak">--</div><div class="u">psi</div></div></div>
-<div class="row"><button class="sec" id="peakclr">תדלקתי – אפס</button><small id="oltxt" style="flex:1"></small></div>
-<small>לימוד: הילוך 8 (DCT) או 6 (ידני), 110-120 קמ״ש, 7-10 דקות. OL ירוק = שיא בוסט מעל 16.5 psi, אדום = בסביבות 15 (לא מלומד), אפור = עוד לא נמדד בוסט מלא. הערכה לפי דיווחי בעלים, לא קריאה ישירה מהרכב.</small>
-<h2>טמפרטורות</h2><div class="grid" id="temps"></div>
-<h2>נוק (KNOCK)</h2><div class="card"><table id="knock"></table></div>
-<small><span class="chip">לא מאומת</span> PID מהפורומים, עוד לא נבדק ב-N · <span class="chip unknown">חסר</span> אין PID. אדום = מעל הסף.</small>
+<div class="card lead">
+ <div class="top"><span class="lbl">בוסט <i class="chip">לא מאומת</i></span><span class="peak">שיא <b id="peak" dir="ltr">--</b> psi</span></div>
+ <div class="gauge"><svg viewBox="0 0 200 112" aria-hidden="true">
+  <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#1d2633" stroke-width="14" stroke-linecap="round" pathLength="100"/>
+  <path id="arc" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#4aa8ff" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" style="opacity:0"/>
+  <g id="thr"><line x1="100" y1="8" x2="100" y2="30" stroke="#97a3b4" stroke-width="2"/></g>
+  <g id="pk" style="transform-origin:100px 100px"><line x1="100" y1="6" x2="100" y2="32" stroke="#f1f4f8" stroke-width="3" stroke-linecap="round"/></g>
+  <text x="20" y="111" fill="#97a3b4" font-size="10" text-anchor="middle">0</text><text x="180" y="111" fill="#97a3b4" font-size="10" text-anchor="middle">25</text>
+ </svg><div class="read"><b id="v-boost">--</b><span>psi</span></div></div>
+ <div class="olrow"><div class="s"><b id="oltxt">אין עדיין בוסט מלא</b><small>קו אפור = סף לימוד · קו לבן = שיא</small></div><button class="sec" id="peakclr">תדלקתי – אפס</button></div>
+</div>
+<div class="hero" id="hero"></div>
+<div class="temps" id="temps"></div>
+<div class="card knockc"><span class="lbl">נוק לפי צילינדר (Retard) <i class="chip">לא מאומת</i></span><div class="kg" id="knock"></div></div>
+<p class="legend">לימוד אוקטן: הילוך 8 (DCT) או 6 (ידני), 110-120 קמ״ש, 7-10 דקות. OL ירוק = שיא מעל 16.5 psi, אדום = כ-15 (לא מלומד), אפור = עוד לא נמדד בוסט מלא. הערכה לפי דיווחי בעלים, לא קריאה מהרכב.</p>
 </section>
 
 <section id="faults" class="hide">
