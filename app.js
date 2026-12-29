@@ -140,8 +140,11 @@ function drawOl() {
   $('#pk').style.transform = `rotate(${psiAngle(peak)}deg)`; $('#pk').style.opacity = peak ? 1 : 0;
   $('#oltxt').textContent = st === 'on' ? 'מלומד' : st === 'off' ? 'לא מלומד' : 'אין עדיין בוסט מלא';
 }
+let lastBaro = null;
 function boostStep(map, baro, rpm) {
-  if (typeof map !== 'number' || typeof baro !== 'number') return;
+  if (typeof baro === 'number') lastBaro = baro;
+  baro = lastBaro ?? 101.3; // בהקלטות אמיתיות 0133 לפעמים לא עונה; בלעדיו אין בוסט, אז מניחים גובה פני הים
+  if (typeof map !== 'number') return;
   const b = Math.round((map - baro) / 6.895 * 10) / 10; cells.boost.textContent = b;
   $('#arc').style.strokeDasharray = `${Math.max(0, Math.min(1, b / GAUGE_MAX)) * 100} 100`; $('#arc').style.opacity = b > 0 ? 1 : 0; // קצוות עגולים מציירים נקודה גם ב-0
   if (rpm > OCTANE.minRpm && b > peak && b < OCTANE.maxPsi) { peak = b; localStorage.setItem('boostPeak', peak); }

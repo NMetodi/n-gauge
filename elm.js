@@ -3,7 +3,8 @@ export const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
 
 // מפענח תשובת ELM (ATH0, ATS0) לבתים. תומך בתשובות מרובות פריימים (ISO-TP "0:" "1:")
 export function parseResponse(text) {
-  const lines = text.split(/[\r\n]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  // קוראים זולים מדביקים מסגרות לשורה אחת: "411120 2: 1120..." – מפרקים לשורות
+  const lines = text.toUpperCase().split(/[\r\n]+|\s+(?=[0-9A-F]:)/).map(s => s.trim()).filter(Boolean);
   const err = lines.find(l => /NO DATA|UNABLE|ERROR|\?|STOPPED|CAN ERROR|BUS/.test(l));
   if (err) return { ok: false, error: err, bytes: [] };
   const frames = [], single = [];
@@ -14,7 +15,8 @@ export function parseResponse(text) {
     else if (/^[0-9A-F]{3}$/.test(l)) continue; // שורת אורך
     else if (/^[0-9A-F\s]+$/.test(l)) single.push(l);
   }
-  const str = frames.length ? frames.sort((a, b) => a[0] - b[0]).map(f => f[1]).join(' ') : single.join(' ');
+  // מסגרות בלי "0:" הן זבל של קורא זול ולא תשובה מרובת מסגרות
+  const str = frames.some(f => f[0] === 0) ? frames.sort((a, b) => a[0] - b[0]).map(f => f[1]).join(' ') : single.join(' ');
   const bytes = str.split(/\s+/).filter(Boolean).flatMap(t => t.match(/.{1,2}/g)).map(h => parseInt(h, 16));
   return { ok: bytes.length > 0, bytes, error: bytes.length ? null : 'ריק' };
 }
@@ -83,7 +85,7 @@ export class ElmBle {
     const p = this.q.then(run); this.q = p.catch(() => {}); return p.then(r => { this.log(cmd, r); return r; });
   }
   // שליחת בקשה עם כותרת ECU (ATSH) אופציונלית; מחזיר {ok, data:[...], bytes}
-  async query(req, header = '7DF') {
+  async query(req, header = '7DF', retry = true) {
     if (header !== this.header) {
       await this.raw('ATSH' + header); this.header = header;
       await this.raw(header === '7DF' ? 'ATAR' : 'ATCRA' + (parseInt(header, 16) + 8).toString(16).toUpperCase(), 1500);
@@ -91,7 +93,9 @@ export class ElmBle {
     const r = parseResponse(await this.raw(req, 5000));
     if (!r.ok) return r;
     const data = payload(req, r.bytes);
-    return data ? { ok: true, data, bytes: r.bytes } : { ok: false, error: 'תשובה לא תואמת', bytes: r.bytes };
+    if (data) return { ok: true, data, bytes: r.bytes };
+    // לרוב זו תשובה מאוחרת של הבקשה הקודמת; ניסיון חוזר אחד
+    return retry ? this.query(req, header, false) : { ok: false, error: 'תשובה לא תואמת', bytes: r.bytes };
   }
   disconnect() { this.manual = true; this.dev?.gatt?.connected && this.dev.gatt.disconnect(); }
 }
