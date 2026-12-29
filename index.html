@@ -15,7 +15,7 @@ header{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:max
 .dot{flex:none;width:8px;height:8px;border-radius:50%;background:#56606e}.dot.on{background:var(--ok)}
 header button{padding:8px 12px;font-size:14px;min-height:40px}
 .ol{flex:none;font:800 15px/1 system-ui,sans-serif;letter-spacing:.04em;border-radius:10px;padding:11px 12px;border:1.5px solid var(--line);color:var(--mut);direction:ltr}
-.ol.on{border-color:var(--ok);background:#0f2a1c;color:var(--ok)}.ol.off{border-color:var(--bad);background:#2c1214;color:var(--bad)}
+.ol.on{border-color:var(--ok);background:#0f2a1c;color:var(--ok)}.ol.maybe{border-color:#c9a227;color:#e0b93a}.ol.off{border-color:var(--bad);background:#2c1214;color:var(--bad)}
 main{padding:12px;max-width:760px;margin:auto}
 h2{font-size:13px;color:var(--mut);margin:20px 2px 8px;font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px}
@@ -86,7 +86,7 @@ pre{background:#05070a;border:1px solid var(--line);padding:10px;border-radius:1
   <g id="pk" style="transform-origin:100px 100px"><line x1="100" y1="6" x2="100" y2="32" stroke="#f1f4f8" stroke-width="3" stroke-linecap="round"/></g>
   <text x="20" y="111" fill="#97a3b4" font-size="10" text-anchor="middle">0</text><text x="180" y="111" fill="#97a3b4" font-size="10" text-anchor="middle">25</text>
  </svg><div class="read"><b id="v-boost">--</b><span>psi</span></div></div>
- <div class="olrow"><div class="s"><b id="oltxt">אין עדיין בוסט מלא</b><small>קו אפור = סף לימוד · קו לבן = שיא</small></div><button class="sec" id="peakclr">תדלקתי – אפס</button></div>
+ <div class="olrow"><div class="s"><b id="oltxt">לא ידוע</b><small>אדום = זוהה תדלוק · ירוק = הבוסט עבר את הסף מאז</small></div><button class="sec" id="peakclr">תדלקתי – אפס</button></div>
  <div class="coach" id="coach"><div class="row"><span id="cotxt">נוהל לימוד: 109-159 קמ״ש בהילוך העליון</span><b id="cotime" dir="ltr">0:00 / 7:00</b></div><div class="bar"><i id="cobar"></i></div></div>
 </div>
 <div class="hero" id="hero"></div>

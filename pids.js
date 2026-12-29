@@ -17,6 +17,7 @@ export const GAUGES = [
   { id: 'spd',  name: 'מהירות', unit: 'קמ״ש', req: '010D', status: 'std', f: d => d[0] },
   // בוסט מחושב: MAP (010B) פחות לחץ ברומטרי (0133). לא אומת ב-N
   { id: 'map',  name: 'MAP', unit: 'kPa', req: '010B', status: 'std', f: d => d[0] },
+  { id: 'load', name: 'עומס מוחלט', unit: '%', req: '0143', status: 'std', f: d => (d[0] * 256 + d[1]) * 100 / 255 },
   { id: 'baro', name: 'ברומטרי', unit: 'kPa', req: '0133', status: 'std', f: d => d[0] },
   { id: 'boost', name: 'בוסט', unit: 'psi', req: null, status: 'community', derived: true },
   { id: 'gear', name: 'הילוך (הערכה)', unit: '', req: null, status: 'unknown', derived: true,
@@ -42,8 +43,11 @@ export const GAUGES = [
 ];
 
 // חיווי לימוד אוקטן (OL) לפי שיא בוסט. דיווחי בעלים: לפני לימוד ~15 psi, אחרי ~17-19. לא נמצא PID ישיר
-export const OCTANE = { learned: 16.5, seen: 14, minRpm: 2500, maxPsi: 30,
+export const OCTANE = { learned: 16.5, minRpm: 2500, maxPsi: 30,
   refuel: 15, // עליית מפלס ב-% שנחשבת תדלוק – אותו סף שמאפס את הלימוד בקושחת הייחוס (0x2017B4)
+  // תנאי לימוד מקושחת הייחוס (לא אומת ברכב): עומס מינימלי ב-% לפי סל״ד (mg/stk חלקי 591 = 100% ב-0143, 2.0 ל׳) ומנוע חם
+  // shortcut: secs הוא ניחוש לפי המלצת הבעלים; לכייל מנסיעת לימוד מוקלטת
+  learn: { minTemp: 75, secs: 420, load: [[992, 57], [1312, 67], [1600, 76], [2016, 82], [2592, 87], [3008, 88], [3616, 91], [4000, 93]] },
   // מאמן: טווח מהירות לפי ספר הרכב, יעד 7 דק׳ (המלצת בעלים 7-10), יציאה מהטווח מעל grace שניות מאפסת
   coach: { minKmh: 109, maxKmh: 159, secs: 420, grace: 15 } };
 // ערך מעל הסף נצבע באדום
@@ -51,6 +55,17 @@ export const LIMITS = { oil: 125, oil2: 125, atf: 120, atf2: 120, iat: 60, iat2:
 
 // ---- Misfire ----
 // Mode 06 על CAN: MID A1=כללי, A2..A5 = צילינדרים 1-4. TID 0B = ממוצע 10 מחזורי נסיעה, 0C = מחזור נוכחי
+export function learnLoadMin(rpm) { // אינטרפולציה לינארית, קבוע מחוץ לקצוות
+  const L = OCTANE.learn.load, i = L.findIndex(p => p[0] >= rpm);
+  if (i === 0) return L[0][1]; if (i < 0) return L.at(-1)[1];
+  const [x0, y0] = L[i - 1], [x1, y1] = L[i]; return y0 + (y1 - y0) * (rpm - x0) / (x1 - x0);
+}
+// שירות 23 (קריאת זיכרון): חיובי = 63 + נתונים, בלי הד כתובת. שלילי = 7F 23 NRC
+export function parseMem(b = []) {
+  if (b[0] === 0x63) return { ok: true, data: b.slice(1) };
+  const i = b.findIndex((x, k) => x === 0x7F && b[k + 1] === 0x23);
+  return { ok: false, nrc: i >= 0 ? b[i + 2] ?? null : null };
+}
 export const MISFIRE_MIDS = [['A1', 'כללי'], ['A2', 'צילינדר 1'], ['A3', 'צילינדר 2'], ['A4', 'צילינדר 3'], ['A5', 'צילינדר 4']];
 export const TID_NAMES = { 0x0B: 'ממוצע 10 מחזורים', 0x0C: 'מחזור נוכחי' };
 export function parseMode06(d) {

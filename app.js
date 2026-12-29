@@ -1,5 +1,5 @@
-import { ElmBle, ElmDemo, hex2 } from './elm.js';
-import { GAUGES, LIMITS, OCTANE, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtcs } from './pids.js';
+import { ElmBle, ElmDemo, hex2, parseResponse } from './elm.js';
+import { GAUGES, LIMITS, OCTANE, learnLoadMin, parseMem, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtcs } from './pids.js';
 const $ = s => document.querySelector(s);
 // דמו רץ בטעינה נפרדת (?demo) עם זיכרון זמני, כדי ששיא בוסט, היסטוריה, דוחות והקלטות מדומים לא יתערבבו בנתוני הרכב
 const DEMO = new URLSearchParams(location.search).has('demo'), mem = {};
@@ -7,7 +7,7 @@ const localStorage = DEMO ? { getItem: k => mem[k] ?? null, setItem: (k, v) => {
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
 let elm = null, running = false, paused = false, rec = false;
-const REC_HEAD = ['time', ...GAUGES.filter(g => g.req).map(g => g.id), 'boost', 'gear', 'coach_s', 'coach_in_window', 'did', 'did_hex'];
+const REC_HEAD = ['time', ...GAUGES.filter(g => g.req).map(g => g.id), 'boost', 'gear', 'coach_s', 'coach_in_window', 'learn_s', 'did', 'did_hex'];
 // נשמר במכשיר כדי שסגירת האפליקציה באמצע נסיעה לא תמחק את ההקלטה
 // shortcut: localStorage מוגבל ל-~5MB (בערך 6-8 שעות), אם צריך יותר – IndexedDB
 let rows = JSON.parse(localStorage.getItem('recRows') || 'null');
@@ -79,6 +79,7 @@ async function loop() {
     }
     loop.n = (loop.n || 0) + 1;
     fuelStep(byId('fuel').last, byId('rpm').last);
+    learnStep(byId('rpm').last, byId('load').last, byId('oil2').last);
     boostStep(byId('map').last, byId('baro').last, byId('rpm').last);
     coachStep(byId('spd').last, cells.gear.textContent, !!gearPid);
     let direct = false;
@@ -89,7 +90,7 @@ async function loop() {
     let didReq = '', didHex = '';
     if (rec && didsToLog().length) { didReq = didList[didIdx++ % didList.length]; const r = await elm.query(didReq, '7E0'); didHex = r.ok ? r.data.map(hex2).join(' ') : r.error; }
     if (rec) {
-      rows.push([new Date().toISOString(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? ''), cells.boost.textContent, cells.gear.textContent, Math.round(coach.t), coach.ok ? 1 : 0, didReq, didHex]);
+      rows.push([new Date().toISOString(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? ''), cells.boost.textContent, cells.gear.textContent, Math.round(coach.t), coach.ok ? 1 : 0, Math.round(learnT), didReq, didHex]);
       if (rows.length % 10 === 0) saveRows();
       drawRows();
     }
@@ -130,6 +131,21 @@ async function sweepRange(h, a, b, show = () => {}, mode = '22') {
   return res;
 }
 let abort = false, tcuTxt = '';
+// האם ה-ECU מרשה קריאת זיכרון (שירות 23)? קריאה בלבד, בלי session ובלי פתיחת אבטחה. הכתובות מקושחת הייחוס, לא מהרכב;
+// מפלס הדלק הוא הבקרה: אם הוא תואם ל-E001 בית 35, הכתובות כנראה תקפות גם כאן
+const MEM = { flag: ['D001A857', 1], factor: ['D00189E7', 1], fuel: ['D0010D2E', 2], counter: ['D001521A', 2] };
+const NRC_TXT = { 0x11: 'השירות לא נתמך', 0x33: 'חסום באבטחה', 0x7E: 'חסום במצב הזה', 0x7F: 'חסום במצב הזה', 0x31: 'השירות קיים, הכתובת נדחתה' };
+async function memCheck(fuelNow) {
+  const out = {}; let txt = '';
+  for (const [k, [addr, len]] of Object.entries(MEM)) {
+    const r = parseResponse(await (await elm.header7E0(), elm.raw(`2314${addr}${hex2(len)}`, 5000))), m = parseMem(r.bytes);
+    out[k] = m.ok ? m.data.slice(0, len).map(hex2).join(' ') : m.nrc != null ? 'NRC ' + hex2(m.nrc) : r.error || 'תשובה לא מוכרת';
+    if (!m.ok) { txt ||= `זיכרון: ${NRC_TXT[m.nrc] || out[k]}`; if (m.nrc !== 0x31) break; }
+  }
+  if (!txt) { const f = out.fuel.split(' ').map(x => parseInt(x, 16)), pct = Math.round((f[0] + f[1] * 256) / 655.36);
+    txt = `זיכרון נקרא! דלק ${pct}% (${Math.abs(pct - fuelNow) <= 3 ? 'תואם, הכתובות תקפות' : `לא תואם ל-${fuelNow}%, הכתובות שונות`}), דגל לימוד ${out.flag}`; }
+  return { ...out, txt };
+}
 let didList = null, didIdx = 0;
 // DIDs של המנוע שענו בבדיקת החניה האחרונה; ארוכים מ-120 בתים מדולגים (איטיים, ונראים כטבלאות)
 const didsToLog = () => didList ??= report ? Object.entries(report.sweeps).filter(([k]) => k.startsWith('7E0')).flatMap(([, v]) => Object.entries(v).filter(([, d]) => !d.startsWith('NRC') && d.split(' ').length <= 120).map(([p]) => p)) : [];
@@ -165,6 +181,7 @@ $('#park').onclick = async e => {
     R.tcu = { atf1: a5[6] - 40, atf2: a5[7] - 40, odd: a5[4], even: a5[5], gear: a4[27] };
     tcuTxt = Number.isNaN(R.tcu.atf1) ? 'גיר: 2201A5 לא ענה' : `גיר: שמן ${R.tcu.atf1}/${R.tcu.atf2}°C, הילוך ${R.tcu.gear} (צירים ${R.tcu.odd}/${R.tcu.even})`;
     st(tcuTxt);
+    st('בודק קריאת זיכרון…'); R.mem = await memCheck(tb('7E0 22E001')[35]); tcuTxt += '. ' + R.mem.txt;
     st('מחפש ECUs…');
     for (const h of ['7E0', '7E1', '7E2', '7E3', '7A0', '7B0', '7C0', '7D0']) { const r = await elm.query('3E00', h); R.ecus[h] = r.ok ? 'חי' : r.bytes?.length ? 'דחה ' + r.bytes.map(hex2).join(' ') : '—'; }
     // E0xx/E1xx = מנוע; 01xx ו-Mode 21 = טווחים נפוצים ביחידות גיר של Hyundai/Kia (7E1 לא ענה ב-E0xx)
@@ -240,14 +257,22 @@ $('#sclr').onclick = () => { spdK = SPD_K_DEF; localStorage.removeItem('spdK'); 
 drawSpdK();
 // ----- בוסט ו-OL: שיא הבוסט מאז התדלוק (נשמר; מאפסים ידנית בתדלוק) -----
 let peak = +localStorage.getItem('boostPeak') || 0;
+let refueled = localStorage.getItem('refueled') === '1', learnT = +localStorage.getItem('learnT') || 0, learnAt = 0;
+// זמן מצטבר בתנאי הלימוד מאז התדלוק (מנוע חם + עומס מעל הסף). טמפ׳ שמן במקום מים, כי היא כבר נקראת בכל סבב
+function learnStep(rpm, load, temp) {
+  const now = Date.now(), dt = learnAt ? Math.min(5, (now - learnAt) / 1000) : 0; learnAt = now;
+  if (!refueled || ![rpm, load, temp].every(x => typeof x === 'number') || rpm < 600 || temp < OCTANE.learn.minTemp || load < learnLoadMin(rpm)) return;
+  learnT += dt; localStorage.setItem('learnT', learnT);
+}
 const GAUGE_MAX = 25; // psi בקצה הקשת; תצוגה בלבד, לא סף
 const psiAngle = p => Math.max(0, Math.min(1, p / GAUGE_MAX)) * 180 - 90; // -90 = שמאל (0), 90 = ימין
 $('#thr').style.transform = `rotate(${psiAngle(OCTANE.learned)}deg)`; $('#thr').style.transformOrigin = '100px 100px';
 function drawOl() {
-  const st = peak >= OCTANE.learned ? 'on' : peak >= OCTANE.seen ? 'off' : '';
+  // בוסט נמוך לבדו לא אומר "לא מלומד" (חום מוריד בוסט). אדום רק אחרי תדלוק; ירוק רק אחרי בוסט מלא
+  const st = peak >= OCTANE.learned ? 'on' : !refueled ? '' : learnT >= OCTANE.learn.secs ? 'maybe' : 'off';
   $('#ol').className = 'ol ' + st; $('#peak').textContent = peak ? peak : '--';
   $('#pk').style.transform = `rotate(${psiAngle(peak)}deg)`; $('#pk').style.opacity = peak ? 1 : 0;
-  $('#oltxt').textContent = st === 'on' ? 'מלומד' : st === 'off' ? 'לא מלומד' : 'אין עדיין בוסט מלא';
+  $('#oltxt').textContent = { on: 'מלומד', off: `לא מלומד מאז התדלוק · ${Math.floor(learnT / 60)}:${String(Math.floor(learnT % 60)).padStart(2, '0')} דק׳ בעומס`, maybe: 'ייתכן שהלימוד הושלם (הערכה)', '': 'לא ידוע' }[st];
 }
 let lastBaro = null;
 function boostStep(map, baro, rpm) {
@@ -259,7 +284,7 @@ function boostStep(map, baro, rpm) {
   if (rpm > OCTANE.minRpm && b > peak && b < OCTANE.maxPsi) { peak = b; localStorage.setItem('boostPeak', peak); }
   drawOl();
 }
-function resetOl() { peak = 0; localStorage.removeItem('boostPeak'); drawOl(); coach.t = 0; coach.out = 0; drawCoach(''); }
+function resetOl() { refueled = true; localStorage.setItem('refueled', '1'); learnT = 0; localStorage.removeItem('learnT'); peak = 0; localStorage.removeItem('boostPeak'); drawOl(); coach.t = 0; coach.out = 0; drawCoach(''); }
 $('#peakclr').onclick = resetOl;
 // זיהוי תדלוק: עלייה מעל הסף מהמפלס הנמוך ביותר מאז התדלוק הקודם. רק מנוע פועל ו-10 קריאות יציבות, כי המפלס מסונן ומתייצב אחרי התנעה
 let fuelBase = JSON.parse(localStorage.getItem('fuelBase') || 'null'); const fuelSt = { v: null, n: 0 };

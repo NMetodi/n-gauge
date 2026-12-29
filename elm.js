@@ -95,6 +95,7 @@ export class ElmBle {
     });
     const p = this.q.then(run); this.q = p.catch(() => {}); return p.then(r => { this.log(cmd, r); return r; });
   }
+  async header7E0() { if (this.header !== '7E0') await this.query('3E00', '7E0'); } // לפקודות raw שאין להן הד תקני
   // שליחת בקשה עם כותרת ECU (ATSH) אופציונלית; מחזיר {ok, data:[...], bytes}
   async query(req, header = '7DF', retry = true) {
     if (header !== this.header) {
@@ -115,7 +116,8 @@ export class ElmBle {
 export class ElmDemo {
   constructor(log = () => {}) { this.log = log; this.name = 'דמו'; this.t = 0; }
   async connect() {}
-  async raw(cmd) { this.log(cmd, 'OK'); return 'OK'; }
+  async header7E0() {}
+  async raw(cmd) { const r = cmd.startsWith('23') ? '7F2311' : 'OK'; this.log(cmd, r); return r; }
   async query(req, header) {
     await new Promise(r => setTimeout(r, 40)); this.t += 0.1; const w = Math.sin(this.t) * 0.5 + 0.5;
     const B = (...a) => ({ ok: true, data: a, bytes: a });
@@ -132,6 +134,7 @@ export class ElmDemo {
       case '2201A5': return header === '7E1' ? B(255, 240, 0, 0, 0, 0, 40 + 70 + Math.round(w * 30), 40 + 68 + Math.round(w * 30)) : { ok: false, error: 'NO DATA', bytes: [] };
       case '2201A4': return header === '7E1' ? B(...new Array(40).fill(0).map((_, i) => i === 27 ? 1 + Math.floor(w * 7.99) : 0)) : { ok: false, error: 'NO DATA', bytes: [] };
       case '010B': return B(Math.round(100 + w * 125));
+      case '0143': { const v = Math.round((0.3 + w) * 255); return B(v >> 8, v & 255); }
       case '0133': return B(100);
       case '03': return B(2, 0x03, 0x01, 0x03, 0x02);
       case '07': return B(0);

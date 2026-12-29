@@ -1,4 +1,4 @@
-const C='ngauge-v10',F=['./','index.html','app.js','elm.js','pids.js','icon.svg','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png'];
+const C='ngauge-v11',F=['./','index.html','app.js','elm.js','pids.js','icon.svg','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png'];
 // skipWaiting+claim: גרסה חדשה נכנסת מיד, גם כשהלשונית לא נסגרה (אחרת הישנה ממשיכה להגיש קוד ישן)
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)));});
 // no-cache: בודק מול השרת בכל טעינה, כדי שמטמון ה-HTTP (10 דק׳ ב-GitHub Pages) לא יערבב HTML חדש עם JS ישן
