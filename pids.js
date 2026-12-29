@@ -29,7 +29,9 @@ export const GAUGES = [
 ];
 
 // חיווי לימוד אוקטן (OL) לפי שיא בוסט. דיווחי בעלים: לפני לימוד ~15 psi, אחרי ~17-19. לא נמצא PID ישיר
-export const OCTANE = { learned: 16.5, seen: 14, minRpm: 2500, maxPsi: 30 };
+export const OCTANE = { learned: 16.5, seen: 14, minRpm: 2500, maxPsi: 30,
+  // מאמן: טווח מהירות לפי ספר הרכב, יעד 7 דק׳ (המלצת בעלים 7-10), יציאה מהטווח מעל grace שניות מאפסת
+  coach: { minKmh: 109, maxKmh: 159, secs: 420, grace: 15 } };
 // ערך מעל הסף נצבע באדום
 export const LIMITS = { oil: 125, oil2: 125, atf: 120, iat: 60, iat2: 60 };
 

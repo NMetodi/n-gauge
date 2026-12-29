@@ -67,6 +67,7 @@ async function loop() {
     }
     loop.n = (loop.n || 0) + 1;
     boostStep(byId('map').last, byId('baro').last, byId('rpm').last);
+    coachStep(byId('spd').last, cells.gear.textContent, !!gearPid);
     let direct = false;
     if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); const x = r.ok ? r.data[gearPid.i] : null; if (x != null) { cells.gear.textContent = x; rowv.gear = x; direct = true; } }
     if (!direct) updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
@@ -150,7 +151,30 @@ function boostStep(map, baro, rpm) {
   if (rpm > OCTANE.minRpm && b > peak && b < OCTANE.maxPsi) { peak = b; localStorage.setItem('boostPeak', peak); }
   drawOl();
 }
-$('#peakclr').onclick = () => { peak = 0; localStorage.removeItem('boostPeak'); drawOl(); };
+$('#peakclr').onclick = () => { peak = 0; localStorage.removeItem('boostPeak'); drawOl(); coach.t = 0; coach.out = 0; drawCoach(''); };
+// ----- מאמן נוהל לימוד: סופר זמן רציף בטווח המהירות ובהילוך העליון -----
+// shortcut: לא נשמר בין טעינות ולא מוכיח לימוד; רק עוזר לבצע את הנוהל
+const coach = { t: 0, out: 0, at: 0 };
+function coachIn(spd, gear, direct) {
+  const C = OCTANE.coach, top = Math.max(...Object.keys(ratios).map(Number).filter(n => n > 0));
+  if (typeof spd !== 'number' || spd < C.minKmh || spd > C.maxKmh) return [false, 'מחוץ לטווח 109-159 קמ״ש'];
+  if (direct || !Number.isFinite(top)) return [true, 'בטווח (הילוך לא מכויל – לפי מהירות בלבד)'];
+  return String(top) === gear ? [true, `בטווח, הילוך ${top}`] : [false, `עבור להילוך ${top}`];
+}
+function coachStep(spd, gear, direct) {
+  const now = Date.now(), dt = coach.at ? Math.min(5, (now - coach.at) / 1000) : 0; coach.at = now;
+  const [ok, msg] = coachIn(spd, gear, direct), C = OCTANE.coach;
+  if (coach.t >= C.secs) return drawCoach('הנוהל הושלם – בדוק שהבוסט מגיע לפחות ל-17 psi');
+  if (ok) { coach.t += dt; coach.out = 0; }
+  else if (coach.t > 0 && (coach.out += dt) > C.grace) coach.t = 0;
+  drawCoach(coach.t > 0 && !ok ? `${msg} – הספירה מתאפסת בעוד ${Math.ceil(C.grace - coach.out)} שנ׳` : msg);
+}
+function drawCoach(msg) {
+  const C = OCTANE.coach, f = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, done = coach.t >= C.secs;
+  if (msg) $('#cotxt').textContent = msg;
+  $('#cotime').textContent = `${f(Math.min(coach.t, C.secs))} / ${f(C.secs)}`;
+  $('#cobar').style.width = Math.min(100, coach.t / C.secs * 100) + '%'; $('#coach').classList.toggle('done', done);
+}
 drawOl();
 // ----- הילוך ישיר: PID שהמשתמש מצא בגילוי (לא מומצא; אין PID מאומת) -----
 let gearPid = JSON.parse(localStorage.getItem('gearPid') || 'null');
