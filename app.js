@@ -144,10 +144,12 @@ let report = JSON.parse(localStorage.getItem('parkReport') || 'null'), noise = n
 $('#park').onclick = async e => {
   if (!elm) return alert('התחבר קודם');
   if (paused) { abort = true; return; }
-  const st = t => $('#parkst').textContent = t, R = { at: new Date().toISOString(), adapter: elm.name, info: {}, mode01: {}, candidates: {}, ecus: {}, sweeps: {}, noise: [] };
+  const st = t => $('#parkst').textContent = t, R = { at: new Date().toISOString(), adapter: elm.name, info: {}, ident: {}, mode01: {}, candidates: {}, ecus: {}, sweeps: {}, sweeps2: {}, noise: [] };
   paused = true; abort = false; e.target.textContent = 'עצור'; await new Promise(r => setTimeout(r, 1500));
   try {
     for (const c of ['ATI', 'ATDPN', 'ATRV']) R.info[c] = String(await elm.raw(c)).replace(/>/g, '').trim();
+    // זהות ECU לאימות מול קובץ הכיול (לא VIN/סידורי): 0904 מספרי אימות, 22F18x/F19x גרסאות
+    for (const p of ['0904', '22F181', '22F182', '22F191', '22F192']) { const r = await elm.query(p, '7E0'); R.ident[p] = r.ok ? r.data.map(hex2).join(' ') : r.error; }
     st('Mode 01…');
     for (const p of ['0100', '0120', '0140', '010C', '010D', '0105', '010B', '0133', '010E', '0111', '0170', '01A0', '01A4']) { const r = await elm.query(p); R.mode01[p] = r.ok ? r.data.map(hex2).join(' ') : r.error; }
     st('PIDs מועמדים…');
@@ -165,8 +167,8 @@ $('#park').onclick = async e => {
     for (const h of ['7E0', '7E1', '7E2', '7E3'].filter(h => R.ecus[h] !== '—')) for (const [mode, a, b] of RANGES) {
       const key = `${h} ${mode === '22' ? a.toString(16).toUpperCase().padStart(4, '0') : 'M21'}`, pass = [];
       for (const n of [1, 2]) pass.push(await sweepRange(h, a, b, req => st(`סורק ${h} ${req} (מעבר ${n}/2)`), mode));
-      R.sweeps[key] = pass[0];
-      for (const k of Object.keys(pass[0])) if (pass[0][k] !== pass[1][k]) R.noise.push(h + ' ' + k); // משתנה בלי שינוי מצב = רעש
+      R.sweeps[key] = pass[0]; R.sweeps2[key] = pass[1]; // שני המעברים – לחישוב רעש לפי בית, לא לפי PID שלם
+      for (const k of Object.keys(pass[0])) if (pass[0][k] !== pass[1][k]) R.noise.push(h + ' ' + k);
     }
     R.aborted = abort; R.raw = consoleLog.slice(-400);
     report = R; noise = new Set(R.noise); didList = null; localStorage.setItem('parkReport', JSON.stringify(R));
