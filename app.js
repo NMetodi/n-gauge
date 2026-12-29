@@ -67,6 +67,7 @@ async function loop() {
       const r = cache.get(key);
       let v = '--';
       if (r.ok) { try { const x = g.f(r.data); v = x == null || Number.isNaN(x) ? '--' : (Math.round(x * 10) / 10); } catch { } }
+      if (g.id === 'spd' && typeof v === 'number') v = Math.round(v * spdK); // 010D ב-N מדווח ~5% פחות מהמד ומ-GPS
       g.last = v; cells[g.id].textContent = v; rowv[g.id] = v; const lim = LIMITS[g.id], num = typeof v === 'number' && lim != null;
       cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim);
       const bar = bars[g.id]; if (bar) { bar.style.width = num ? Math.max(0, Math.min(100, v / lim * 100)) + '%' : '0'; bar.className = cells[g.id].className.replace('v', ''); } if (num) trackLimit(g, v, lim);
@@ -156,10 +157,15 @@ $('#park').onclick = async e => {
 };
 $('#share').onclick = async () => {
   if (!report) return alert('הרץ קודם בדיקה');
-  const f = new File([JSON.stringify(report, null, 1)], `n-gauge-report-${report.at.slice(0, 10)}.json`, { type: 'application/json' });
-  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+  shareFile(new File([JSON.stringify(report, null, 1)], `n-gauge-report-${report.at.slice(0, 16).replace(/[:T]/g, '-')}.json`, { type: 'application/json' }));
 };
+// בטלפון: חלון שיתוף. במחשב (או אם השיתוף נכשל): הורדה רגילה. ב-Mac חלון השיתוף נכשל בשקט עם JSON
+function shareFile(f) {
+  const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); };
+  const mobile = navigator.userAgentData?.mobile ?? /iPhone|iPad|Android/.test(navigator.userAgent);
+  if (mobile && navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(e => e.name !== 'AbortError' && dl());
+  dl();
+}
 $('#snapA').onclick = () => { A = { ...snap }; $('#out').textContent += '\nA נשמרה'; };
 $('#snapB').onclick = () => { B = { ...snap }; $('#out').textContent += '\nB נשמרה'; };
 $('#diff').onclick = () => {
@@ -175,9 +181,7 @@ function drawRows() {
 $('#rec').onclick = e => { rec = !rec; e.target.textContent = rec ? 'עצור הקלטה' : 'המשך הקלטה'; saveRows(); drawRows(); };
 $('#dl').onclick = async () => {
   if (rows.length < 2) return alert('אין הקלטה');
-  const f = new File([rows.map(r => r.join(',')).join('\n')], `n-gauge-drive-${rows[1][0].slice(0, 16).replace(/[:T]/g, '-')}.csv`, { type: 'text/csv' });
-  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+  shareFile(new File([rows.map(r => r.join(',')).join('\n')], `n-gauge-drive-${rows[1][0].slice(0, 16).replace(/[:T]/g, '-')}.csv`, { type: 'text/csv' }));
 };
 $('#rclr').onclick = () => { if (rows.length > 1 && !confirm('למחוק את ההקלטה מהמכשיר?')) return; rows = [REC_HEAD]; localStorage.removeItem('recRows'); if (!rec) $('#rec').textContent = 'התחל הקלטה'; drawRows(); };
 addEventListener('pagehide', () => rec && saveRows());
@@ -196,6 +200,16 @@ function updateGear(rpm, spd) {
 $('#gsave').onclick = () => { if (!curRatio) return alert('צריך סל״ד ומהירות (מעל 8 קמ״ש)'); ratios[$('#gn').value] = curRatio; localStorage.setItem('gearRatios', JSON.stringify(ratios)); drawRatios(); };
 $('#gclr').onclick = () => { ratios = {}; localStorage.removeItem('gearRatios'); drawRatios(); };
 drawRatios();
+// ----- כיול מהירות: מקדם על 010D (חל גם על הקלטה, מאמן והילוך) -----
+let spdK = +localStorage.getItem('spdK') || 1;
+const drawSpdK = () => $('#stab').textContent = spdK === 1 ? 'ללא כיול' : `מקדם ×${spdK.toFixed(3)} (${spdK > 1 ? '+' : ''}${((spdK - 1) * 100).toFixed(1)}%)`;
+$('#ssave').onclick = () => {
+  const a = +$("#sa").value, b = +$("#sb").value, k = spdK * b / a; // לפי מה שמוצג עכשיו, גם אחרי כיול קודם
+  if (!(a > 20 && b > 20 && k > 0.8 && k < 1.25)) return alert('הזן שתי מהירויות מעל 20 קמ״ש, בהפרש של עד 20%');
+  spdK = k; localStorage.setItem('spdK', k); drawSpdK();
+};
+$('#sclr').onclick = () => { spdK = 1; localStorage.removeItem('spdK'); drawSpdK(); };
+drawSpdK();
 // ----- בוסט ו-OL: שיא הבוסט מאז התדלוק (נשמר; מאפסים ידנית בתדלוק) -----
 let peak = +localStorage.getItem('boostPeak') || 0;
 const GAUGE_MAX = 25; // psi בקצה הקשת; תצוגה בלבד, לא סף

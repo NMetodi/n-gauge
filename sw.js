@@ -1,5 +1,6 @@
-const C='ngauge-v3',F=['./','index.html','app.js','elm.js','pids.js','icon.svg'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
+const C='ngauge-v4',F=['./','index.html','app.js','elm.js','pids.js','icon.svg'];
+// skipWaiting+claim: גרסה חדשה נכנסת מיד, גם כשהלשונית לא נסגרה (אחרת הישנה ממשיכה להגיש קוד ישן)
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)));});
 // no-cache: בודק מול השרת בכל טעינה, כדי שמטמון ה-HTTP (10 דק׳ ב-GitHub Pages) לא יערבב HTML חדש עם JS ישן
 self.addEventListener('fetch',e=>e.request.method==='GET'&&e.respondWith(fetch(e.request.url,{cache:'no-cache'}).catch(()=>caches.match(e.request))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n))))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
