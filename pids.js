@@ -32,7 +32,7 @@ export const GAUGES = [
   ]),
   // מועמדים ללימוד אוקטן: השתנו בין לפני/אחרי תדלוק (2026-12-29) ולא משתנים לבד. נרשמים בהקלטה, בלי אריח
   { id: 'e01c_41', name: 'E01C בית 41', unit: '', req: '22E01C', header: '7E0', status: 'community', slow: true, f: d => d[41] }, // 20 מלומד → 0 אחרי תדלוק
-  ...[['7E0', '22E01C'], ['7E0', '22E01E'], ['7E0', '22E013'], ['7E0', '22E00A'], ['7E1', '2201A4'], ['7E1', '2201A5']].map(([header, req]) => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header, status: 'community', slow: true, hex: true })),
+  ...[['7E0', '22E01C'], ['7E0', '22E01E'], ['7E0', '22E013'], ['7E0', '22E00A'], ['7E1', '2201A4'], ['7E1', '2201A5']].map(([header, req]) => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header, status: 'community', slow: true, every: req === '22E00A' ? 3 : undefined, hex: true })),
   { id: 'oct', name: 'מצב לימוד אוקטן', unit: '', req: null, status: 'unknown',
     note: 'אין PID אוקטן. עקוב אחרי Knock Learning למעלה; אחרת השוואת תמונות מצב' },
 ];

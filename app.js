@@ -309,7 +309,7 @@ async function readFaults() {
     }
     $('#mftab').innerHTML = tab;
     let html = '';
-    for (const [m, label] of [['03', 'שמורות'], ['07', 'ממתינות']]) {
+    for (const [m, label] of [['03', 'שמורות'], ['07', 'ממתינות'], ['0A', 'קבועות (לא נמחקות)']]) {
       const r = await elm.query(m, '7DF'), codes = r.ok ? decodeDtcs(r.data) : null;
       html += `<small>${label}</small>` + (codes === null ? `<div class="empty">לא זמין (${r.error || '?'})</div>` : codes.length ? `<div class="codes">${codes.map(c => `<div class="code">${c}<small>${DTC_INFO[c] || ''}</small></div>`).join('')}</div>` : '<div class="ok" style="margin:8px 0">✓ אין</div>');
       for (const c of codes || []) if (!seenDtc.has(c)) { seenDtc.add(c); addEvent({ kind: 'dtc', code: c, src: label }); }
@@ -319,3 +319,11 @@ async function readFaults() {
 }
 $('#mf').onclick = readFaults;
 setInterval(() => $('#mfauto').checked && elm && readFaults(), 15000);
+// Mode 04: מחיקת קודים שמורים/ממתינים (לא קבועים). פקודה לרכב – רק בלחיצה מפורשת + אישור. מאפס גם ניטורי מוכנות (Readiness)
+$('#mfclr').onclick = async () => {
+  if (!elm) return alert('התחבר קודם');
+  if (!confirm('למחוק את קודי התקלה השמורים? הפעולה מוחקת גם את נורת ה-Check ומאפסת את ניטורי המוכנות (Readiness) – הרכב יצטרך מחזורי נהיגה כדי ללמוד מחדש. קודים קבועים לא נמחקים.')) return;
+  paused = true; await new Promise(r => setTimeout(r, 300));
+  try { const r = await elm.query('04', '7DF'); alert(r.ok ? 'נמחק. קרא שוב כדי לוודא.' : 'נכשל: ' + (r.error || '?')); seenDtc.clear(); if (r.ok) await readFaults(); }
+  finally { paused = false; }
+};

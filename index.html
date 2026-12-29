@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d10"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0d10"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="N-Gauge"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>N-Gauge – נתוני OBD</title>
 <style>
 :root{--bg:#090c11;--card:#111720;--card2:#161e29;--line:#222c39;--fg:#f1f4f8;--mut:#97a3b4;--acc:#4aa8ff;--warn:#ffb43a;--bad:#ff5f5f;--ok:#37d483;--r:16px;color-scheme:dark}
@@ -97,7 +97,7 @@ pre{background:#05070a;border:1px solid var(--line);padding:10px;border-radius:1
 </section>
 
 <section id="faults" class="hide">
-<div class="row"><button id="mf">קרא עכשיו</button><label><input type="checkbox" id="mfauto" style="width:auto"> אוטומטי כל 15 ש׳</label></div>
+<div class="row"><button id="mf">קרא עכשיו</button><button class="sec" id="mfclr">מחק קודים</button><label><input type="checkbox" id="mfauto" style="width:auto"> אוטומטי כל 15 ש׳</label></div>
 <h2>קודי תקלה</h2><div class="card" id="dtcs"><div class="empty">לא נקרא עדיין</div></div>
 <h2>MISFIRE לפי צילינדר</h2><div class="card"><table id="mftab"></table><small>Mode 06 · 0 = תקין. הרכב עשוי לא לתמוך בכל הצילינדרים.</small></div>
 </section>
