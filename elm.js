@@ -54,7 +54,16 @@ export class ElmBle {
     if (!rx || !tx) throw new Error('לא נמצאו מאפייני קריאה/כתיבה בהתקן (ייתכן שזה ELM327 קלאסי / לא BLE)');
     this.tx = tx; this.buf = ''; this.waiter = null; this.header = null; await rx.startNotifications();
     rx.addEventListener('characteristicvaluechanged', e => this.onData(new TextDecoder().decode(e.target.value)));
-    for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATCAF1', 'ATSP0']) await this.raw(c, 4000);
+    // התקן BLE אחר (פס לדים, שעון) נבחר בטעות מהרשימה: קורא אמיתי עונה ל-ATZ/ATI עם ELM/STN/גרסה
+    const id = await this.raw('ATZ', 4000) + ' ' + await this.raw('ATI', 3000);
+    if (!/ELM|STN|OBD|V\d\.\d/i.test(id)) {
+      this.manual = true; this.dev.gatt.disconnect();
+      throw new Error(`"${this.dev.name || 'ההתקן'}" לא עונה כמו קורא OBD (${id.trim().slice(0, 40)}). לחץ "חבר" ובחר את הקורא`);
+    }
+    for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATCAF1']) await this.raw(c, 4000);
+    // ה-N הוא CAN 11-bit 500k (ATSP6): בלי חיפוש פרוטוקול. אם אין תשובה – חיפוש אוטומטי עם זמן ארוך
+    await this.raw('ATSP6', 4000);
+    if (!/41\s?00/.test(await this.raw('0100', 8000))) { await this.raw('ATSP0', 4000); await this.raw('0100', 20000); }
   }
   // חיבור מחדש אחרי נפילה: עד ~60 ניסיונות, כל 2 שניות. בזמן הנפילה raw/query מחזירים שגיאה מיד
   async reconnect() {
@@ -73,8 +82,10 @@ export class ElmBle {
   raw(cmd, timeout = 3000) {
     if (this.down && !this.relinking) return Promise.resolve('ERROR DISCONNECTED');
     const run = () => new Promise(async (resolve) => {
-      this.buf = '';
-      const t = setTimeout(() => { this.waiter = null; resolve('TIMEOUT'); }, timeout);
+      // פקודה חדשה קוטעת את הקודמת ("STOPPED"): מחכים שהקורא יסיים את מה שנגמר ב-TIMEOUT
+      if (this.pending) await Promise.race([this.pending, new Promise(r => setTimeout(r, 10000))]);
+      this.pending = null; this.buf = '';
+      const t = setTimeout(() => { this.pending = new Promise(r => { this.waiter = r; }); resolve('TIMEOUT'); }, timeout);
       this.waiter = r => { clearTimeout(t); resolve(r); };
       const data = new TextEncoder().encode(cmd + '\r');
       for (let i = 0; i < data.length; i += 20) {

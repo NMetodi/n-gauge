@@ -45,6 +45,7 @@ function setConn(s) {
 }
 let start = async function (adapter) {
   try {
+    if (elm) { const old = elm; old.lost = true; for (let i = 0; running && i < 200; i++) await new Promise(r => setTimeout(r, 100)); old.disconnect(); } // הלולאה הישנה נעצרת בסוף הסבב, ורק אז מתחברים
     elm = adapter; await elm.connect(); setConn('connected'); elm.onState = setConn; loop();
   }
   catch (e) { $('#st').textContent = 'שגיאה: ' + e.message; }
