@@ -136,7 +136,7 @@ export class ElmDemo {
       case '03': return B(2, 0x03, 0x01, 0x03, 0x02);
       case '07': return B(0);
       case '06A2': case '06A3': case '06A4': case '06A5': { const n = req === '06A3' ? 2 : 0; return B(0x0B, 0x24, 0, n, 0, 0, 0, 10, 0x0C, 0x24, 0, n ? 1 : 0, 0, 0, 0, 10); }
-      case '22E001': return B(...new Array(40).fill(0).map((_, i) => i === 34 ? 190 + Math.round(w * 10) : i === 33 ? 120 : 0));
+      case '22E001': return B(...new Array(40).fill(0).map((_, i) => i === 34 ? 190 + Math.round(w * 10) : i === 33 ? 120 : i === 35 ? (this.t > 40 ? 90 : 20) : 0));
       default: return { ok: false, error: 'NO DATA', bytes: [] };
     }
   }

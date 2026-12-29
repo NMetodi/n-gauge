@@ -8,6 +8,10 @@ export const GAUGES = [
     note: 'אומת ב-Elantra N 2026-12-29: 86°C כמו מסך הרכב. 015C לא נתמך ב-N' },
   { id: 'iat2', name: 'יניקה (E001)', unit: '°C', req: '22E001', header: '7E0', status: 'verified', f: d => d[33] * 0.75 - 48,
     note: 'אומת מול 010F ב-N (43 מול 43.5)' },
+  // מפלס דלק: 4→95 בתדלוק של 2026-12-29, זהה ל-E0F1 בית 21 (מפלס ממוצע בקושחה). משמש לזיהוי תדלוק
+  { id: 'fuel', name: 'מפלס דלק', unit: '%', req: '22E001', header: '7E0', status: 'community', f: d => d[35] },
+  // ממוצע 4 צילינדרים מפונקציית לימוד הנוק בקושחה; 128 = 0°. לא אומת בעומס, נרשם בהקלטה בלבד
+  { id: 'knk_avg', name: 'נוק ממוצע (E011)', unit: '°', req: '22E011', header: '7E0', status: 'community', every: 3, f: d => d[31] * 0.375 - 48 },
   { id: 'iat',  name: 'יניקת אוויר', unit: '°C', req: '010F', status: 'std', f: T(0) },
   { id: 'rpm',  name: 'סל״ד', unit: 'rpm', req: '010C', status: 'std', f: d => Math.round((d[0] * 256 + d[1]) / 4) },
   { id: 'spd',  name: 'מהירות', unit: 'קמ״ש', req: '010D', status: 'std', f: d => d[0] },
@@ -39,6 +43,7 @@ export const GAUGES = [
 
 // חיווי לימוד אוקטן (OL) לפי שיא בוסט. דיווחי בעלים: לפני לימוד ~15 psi, אחרי ~17-19. לא נמצא PID ישיר
 export const OCTANE = { learned: 16.5, seen: 14, minRpm: 2500, maxPsi: 30,
+  refuel: 15, // עליית מפלס ב-% שנחשבת תדלוק – אותו סף שמאפס את הלימוד בקושחת הייחוס (0x2017B4)
   // מאמן: טווח מהירות לפי ספר הרכב, יעד 7 דק׳ (המלצת בעלים 7-10), יציאה מהטווח מעל grace שניות מאפסת
   coach: { minKmh: 109, maxKmh: 159, secs: 420, grace: 15 } };
 // ערך מעל הסף נצבע באדום

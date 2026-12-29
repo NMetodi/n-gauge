@@ -1,6 +1,9 @@
 import { ElmBle, ElmDemo, hex2 } from './elm.js';
 import { GAUGES, LIMITS, OCTANE, MISFIRE_MIDS, TID_NAMES, parseMode06, decodeDtcs } from './pids.js';
 const $ = s => document.querySelector(s);
+// דמו רץ בטעינה נפרדת (?demo) עם זיכרון זמני, כדי ששיא בוסט, היסטוריה, דוחות והקלטות מדומים לא יתערבבו בנתוני הרכב
+const DEMO = new URLSearchParams(location.search).has('demo'), mem = {};
+const localStorage = DEMO ? { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } } : window.localStorage;
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
 let elm = null, running = false, paused = false, rec = false;
@@ -19,8 +22,8 @@ const bars = {}; for (const id in LIMITS) bars[id] = $('#b-' + id);
 for (const g of GAUGES) cells[g.id] = $('#v-' + g.id) || document.createElement('div'); // map/baro ללא אריח
 // ----- היסטוריית חריגות (נשמרת ב-localStorage) -----
 let hist = JSON.parse(localStorage.getItem('ngHist') || '[]'); const alarms = {};
-const EV_TITLE = { temp: 'חריגת טמפרטורה', misfire: 'Misfire', dtc: 'קוד תקלה חדש' };
-const evText = e => e.kind === 'temp' ? `${e.label}: שיא ${e.value}${e.unit} (סף ${e.limit})` : e.kind === 'misfire' ? `${e.label}: ${e.value} פספוסים (${e.mode})` : `${e.code} (${e.src})`;
+const EV_TITLE = { fuel: 'זוהה תדלוק – OL אופס', temp: 'חריגת טמפרטורה', misfire: 'Misfire', dtc: 'קוד תקלה חדש' };
+const evText = e => e.kind === 'fuel' ? `מפלס ${e.from}% ← ${e.to}%` : e.kind === 'temp' ? `${e.label}: שיא ${e.value}${e.unit} (סף ${e.limit})` : e.kind === 'misfire' ? `${e.label}: ${e.value} פספוסים (${e.mode})` : `${e.code} (${e.src})`;
 function drawHist() {
   $('#evs').innerHTML = hist.length ? hist.slice().reverse().map(e => `<li class="${e.kind}"><b>${EV_TITLE[e.kind]}</b>${evText(e)}<br><time>${new Date(e.t).toLocaleString('he-IL')}</time></li>`).join('') : '<div class="empty">אין חריגות שנרשמו</div>';
 }
@@ -50,8 +53,9 @@ let start = async function (adapter) {
   }
   catch (e) { $('#st').textContent = 'שגיאה: ' + e.message; }
 };
-$('#bt').onclick = () => navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב. באייפון: פתח את הכתובת בדפדפן Bluefy.');
-$('#demo').onclick = () => start(new ElmDemo(log));
+$('#bt').onclick = () => DEMO ? location.assign(location.pathname) : navigator.bluetooth ? start(new ElmBle(log)) : alert('Web Bluetooth נתמך ב-Chrome באנדרואיד/מחשב. באייפון: פתח את הכתובת בדפדפן Bluefy.');
+$('#demo').onclick = () => location.assign('?demo');
+if (DEMO) { $('#bt').textContent = 'צא מדמו'; $('#demo').hidden = true; setTimeout(() => start(new ElmDemo(log))); } // אחרי שכל המודול נטען
 async function loop() {
   if (running) return; running = true;
   const cache = new Map(); // בקשה משותפת (E001/E00A) נשלחת פעם אחת בסבב
@@ -74,6 +78,7 @@ async function loop() {
       const bar = bars[g.id]; if (bar) { bar.style.width = num ? Math.max(0, Math.min(100, v / lim * 100)) + '%' : '0'; bar.className = cells[g.id].className.replace('v', ''); } if (num) trackLimit(g, v, lim);
     }
     loop.n = (loop.n || 0) + 1;
+    fuelStep(byId('fuel').last, byId('rpm').last);
     boostStep(byId('map').last, byId('baro').last, byId('rpm').last);
     coachStep(byId('spd').last, cells.gear.textContent, !!gearPid);
     let direct = false;
@@ -254,7 +259,18 @@ function boostStep(map, baro, rpm) {
   if (rpm > OCTANE.minRpm && b > peak && b < OCTANE.maxPsi) { peak = b; localStorage.setItem('boostPeak', peak); }
   drawOl();
 }
-$('#peakclr').onclick = () => { peak = 0; localStorage.removeItem('boostPeak'); drawOl(); coach.t = 0; coach.out = 0; drawCoach(''); };
+function resetOl() { peak = 0; localStorage.removeItem('boostPeak'); drawOl(); coach.t = 0; coach.out = 0; drawCoach(''); }
+$('#peakclr').onclick = resetOl;
+// זיהוי תדלוק: עלייה מעל הסף מהמפלס הנמוך ביותר מאז התדלוק הקודם. רק מנוע פועל ו-10 קריאות יציבות, כי המפלס מסונן ומתייצב אחרי התנעה
+let fuelBase = JSON.parse(localStorage.getItem('fuelBase') || 'null'); const fuelSt = { v: null, n: 0 };
+function fuelStep(v, rpm) {
+  if (typeof v !== 'number' || v < 1 || v > 100 || !(rpm > 400)) { fuelSt.n = 0; return; }
+  if (fuelSt.n && Math.abs(v - fuelSt.v) <= 3) fuelSt.n++; else { fuelSt.v = v; fuelSt.n = 1; }
+  if (fuelSt.n < 10) return;
+  const refuel = fuelBase != null && v - fuelBase > OCTANE.refuel;
+  if (refuel) { addEvent({ kind: 'fuel', from: fuelBase, to: v }); resetOl(); }
+  if (refuel || fuelBase == null || v < fuelBase) { fuelBase = v; localStorage.setItem('fuelBase', v); }
+}
 // ----- מאמן נוהל לימוד: סופר זמן רציף בטווח המהירות ובהילוך העליון -----
 // shortcut: לא נשמר בין טעינות ולא מוכיח לימוד; רק עוזר לבצע את הנוהל
 const coach = { t: 0, out: 0, at: 0 };
