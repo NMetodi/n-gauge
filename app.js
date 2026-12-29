@@ -4,16 +4,16 @@ const $ = s => document.querySelector(s);
 const consoleLog = [];
 const log = (c, r) => { consoleLog.push(`> ${c}\n${String(r).trim()}`); if (consoleLog.length > 400) consoleLog.shift(); };
 let elm = null, running = false, paused = false, rec = false;
-const REC_HEAD = ['time', ...GAUGES.filter(g => g.req).map(g => g.id), 'boost', 'gear', 'coach_s', 'coach_in_window'];
+const REC_HEAD = ['time', ...GAUGES.filter(g => g.req).map(g => g.id), 'boost', 'gear', 'coach_s', 'coach_in_window', 'did', 'did_hex'];
 // נשמר במכשיר כדי שסגירת האפליקציה באמצע נסיעה לא תמחק את ההקלטה
 // shortcut: localStorage מוגבל ל-~5MB (בערך 6-8 שעות), אם צריך יותר – IndexedDB
 let rows = JSON.parse(localStorage.getItem('recRows') || 'null');
 if (rows?.[0]?.join() !== REC_HEAD.join()) rows = [REC_HEAD]; // עמודות השתנו בגרסה חדשה – מתחילים מחדש
 const cells = {}, byId = id => GAUGES.find(g => g.id === id);
-const chip = g => g.status === 'std' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`;
+const chip = g => g.status === 'std' || g.status === 'verified' ? '' : `<i class="chip ${g.status}">${g.status === 'community' ? 'לא מאומת' : 'חסר'}</i>`;
 $('#hero').innerHTML = ['rpm', 'spd', 'gear'].map(id => { const g = byId(id); return `<div class="m"><div class="n">${id === 'gear' ? 'הילוך' : g.name}${chip(g)}</div><div class="v" id="v-${id}">--</div><div class="u">${g.unit}</div></div>`; }).join('');
 // אריח טמפ׳: ערך ראשי + פס עד הסף (LIMITS), וקריאת E001 הלא מאומתת כשורה משנית
-$('#temps').innerHTML = [['oil', 'oil2'], ['iat', 'iat2'], ['atf']].map(([id, sub]) => { const g = byId(id); return `<div class="t"><div class="n">${g.name}${chip(g)}</div><div class="v"><b id="v-${id}">--</b><span>${g.unit}</span></div><div class="bar"><i id="b-${id}"></i></div>${sub ? `<div class="sub">E001 <b id="v-${sub}">--</b>${chip(byId(sub))}</div>` : `<div class="sub">סף ${LIMITS[id]}${g.unit}</div>`}</div>`; }).join('');
+$('#temps').innerHTML = [['oil2'], ['iat', 'iat2'], ['atf']].map(([id, sub]) => { const g = byId(id); return `<div class="t"><div class="n">${g.name}${chip(g)}</div><div class="v"><b id="v-${id}">--</b><span>${g.unit}</span></div><div class="bar"><i id="b-${id}"></i></div>${sub ? `<div class="sub">E001 <b id="v-${sub}">--</b>${chip(byId(sub))}</div>` : `<div class="sub">סף ${LIMITS[id]}${g.unit}</div>`}</div>`; }).join('');
 $('#knock').innerHTML = [0, 1, 2, 3].map(c => `<div class="k"><div class="n">צילינדר ${c + 1}</div><b id="v-kr${c}">--</b><small>Learn <span id="v-kl${c}">--</span></small></div>`).join('');
 const bars = {}; for (const id in LIMITS) bars[id] = $('#b-' + id);
 for (const g of GAUGES) cells[g.id] = $('#v-' + g.id) || document.createElement('div'); // map/baro ללא אריח
@@ -79,8 +79,11 @@ async function loop() {
     let direct = false;
     if (gearPid) { const r = await elm.query(gearPid.req, gearPid.header); const x = r.ok ? r.data[gearPid.i] : null; if (x != null) { cells.gear.textContent = x; rowv.gear = x; direct = true; } }
     if (!direct) updateGear(GAUGES.find(g => g.id === 'rpm').last, GAUGES.find(g => g.id === 'spd').last);
+    // בהקלטה: DID אחד בכל סבב (בסבב) מתוך מה שענה בבדיקת החניה, כדי להצליב אחר כך מול סל״ד/מהירות/בוסט
+    let didReq = '', didHex = '';
+    if (rec && didsToLog().length) { didReq = didList[didIdx++ % didList.length]; const r = await elm.query(didReq, '7E0'); didHex = r.ok ? r.data.map(hex2).join(' ') : r.error; }
     if (rec) {
-      rows.push([new Date().toISOString(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? ''), cells.boost.textContent, cells.gear.textContent, Math.round(coach.t), coach.ok ? 1 : 0]);
+      rows.push([new Date().toISOString(), ...GAUGES.filter(g => g.req).map(g => rowv[g.id] ?? ''), cells.boost.textContent, cells.gear.textContent, Math.round(coach.t), coach.ok ? 1 : 0, didReq, didHex]);
       if (rows.length % 10 === 0) saveRows();
       drawRows();
     }
@@ -106,17 +109,24 @@ $('#ecus').onclick = async () => {
   $('#out').textContent += '\nהכנס כותרת חיה בשדה למעלה וסרוק טווח 22 (למשל F100-F1FF, E000-E0FF).';
 };
 let snap = {}, A = null, B = null;
-async function sweepRange(h, a, b, show = () => {}) {
-  const res = {};
+async function sweepRange(h, a, b, show = () => {}, mode = '22') {
+  const res = {}, w = mode === '22' ? 4 : 2, m = parseInt(mode, 16); let unsupported = 0;
   for (let p = a; p <= b && !abort; p++) {
-    const req = '22' + p.toString(16).toUpperCase().padStart(4, '0'); const r = await elm.query(req, h);
+    const req = mode + p.toString(16).toUpperCase().padStart(w, '0'); const r = await elm.query(req, h);
     if (r.ok) res[req] = r.data.map(hex2).join(' ');
-    else { const i = r.bytes?.indexOf(0x7F); if (i >= 0 && r.bytes[i + 1] === 0x22 && r.bytes[i + 2] !== 0x31) res[req] = 'NRC ' + hex2(r.bytes[i + 2]); } // NRC 31 = לא קיים; כל קוד אחר = ה-PID קיים אך נדחה
+    else {
+      const i = r.bytes?.indexOf(0x7F), nrc = i >= 0 && r.bytes[i + 1] === m ? r.bytes[i + 2] : null;
+      if (nrc === 0x11 && ++unsupported >= 3 && !Object.keys(res).length) break; // כל השירות לא נתמך ב-ECU הזה
+      if (nrc != null && nrc !== 0x31 && nrc !== 0x11) res[req] = 'NRC ' + hex2(nrc); // 31 = לא קיים, 11 = שירות לא נתמך; כל קוד אחר = קיים אך נדחה
+    }
     show(req, res);
   }
   return res;
 }
 let abort = false;
+let didList = null, didIdx = 0;
+// DIDs של המנוע שענו בבדיקת החניה האחרונה; ארוכים מ-120 בתים מדולגים (איטיים, ונראים כטבלאות)
+const didsToLog = () => didList ??= report ? Object.entries(report.sweeps).filter(([k]) => k.startsWith('7E0')).flatMap(([, v]) => Object.entries(v).filter(([, d]) => !d.startsWith('NRC') && d.split(' ').length <= 120).map(([p]) => p)) : [];
 $('#sweep').onclick = async () => {
   if (!elm) return alert('התחבר קודם');
   const [a, b] = $('#rng').value.split('-').map(s => parseInt(s, 16)); paused = true; abort = false; await new Promise(r => setTimeout(r, 1500));
@@ -143,14 +153,16 @@ $('#park').onclick = async e => {
     for (const [h, p] of CANDIDATES) { const r = await elm.query(p, h); R.candidates[h + ' ' + p] = r.ok ? r.data.map(hex2).join(' ') : r.error + ' ' + (r.bytes?.map(hex2).join(' ') || ''); }
     st('מחפש ECUs…');
     for (const h of ['7E0', '7E1', '7E2', '7E3', '7A0', '7B0', '7C0', '7D0']) { const r = await elm.query('3E00', h); R.ecus[h] = r.ok ? 'חי' : r.bytes?.length ? 'דחה ' + r.bytes.map(hex2).join(' ') : '—'; }
-    for (const h of ['7E0', '7E1', '7E2', '7E3'].filter(h => R.ecus[h] !== '—')) for (const [a, b] of [[0xE000, 0xE0FF], [0xE100, 0xE1FF]]) {
-      const key = `${h} ${a.toString(16).toUpperCase()}`, pass = [];
-      for (const n of [1, 2]) pass.push(await sweepRange(h, a, b, req => st(`סורק ${h} ${req} (מעבר ${n}/2)`)));
+    // E0xx/E1xx = מנוע; 01xx ו-Mode 21 = טווחים נפוצים ביחידות גיר של Hyundai/Kia (7E1 לא ענה ב-E0xx)
+    const RANGES = [['22', 0xE000, 0xE0FF], ['22', 0xE100, 0xE1FF], ['22', 0x0100, 0x01FF], ['21', 0x00, 0xFF]];
+    for (const h of ['7E0', '7E1', '7E2', '7E3'].filter(h => R.ecus[h] !== '—')) for (const [mode, a, b] of RANGES) {
+      const key = `${h} ${mode === '22' ? a.toString(16).toUpperCase().padStart(4, '0') : 'M21'}`, pass = [];
+      for (const n of [1, 2]) pass.push(await sweepRange(h, a, b, req => st(`סורק ${h} ${req} (מעבר ${n}/2)`), mode));
       R.sweeps[key] = pass[0];
       for (const k of Object.keys(pass[0])) if (pass[0][k] !== pass[1][k]) R.noise.push(h + ' ' + k); // משתנה בלי שינוי מצב = רעש
     }
     R.aborted = abort; R.raw = consoleLog.slice(-400);
-    report = R; noise = new Set(R.noise); localStorage.setItem('parkReport', JSON.stringify(R));
+    report = R; noise = new Set(R.noise); didList = null; localStorage.setItem('parkReport', JSON.stringify(R));
     snap = Object.assign({}, ...Object.values(R.sweeps)); // מוכן גם כ"תמונה A"
     st(`${abort ? 'נעצר. ' : ''}סיום: ${Object.values(R.ecus).filter(v => v !== '—').length} ECUs, ${Object.keys(snap).length} PIDs, ${R.noise.length} משתנים לבד. לחץ "שתף דוח".`);
   } catch (err) { st('שגיאה: ' + err.message); }

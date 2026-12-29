@@ -4,10 +4,10 @@ const T = (i) => (d) => d[i] - 40;
 export const GAUGES = [
   { id: 'oil',  name: 'טמפ׳ שמן מנוע', unit: '°C', req: '015C', status: 'std', f: T(0),
     note: 'תקן. אם "No data" – נסה את E001 (CVVT) למטה' },
-  { id: 'oil2', name: 'שמן מנוע (E001)', unit: '°C', req: '22E001', header: '7E0', status: 'community', f: d => d[34] * 0.75 - 48,
-    note: 'מאגר CN7 (1.6, לא N): בית AI*0.75-48. לאמת ב-N' },
-  { id: 'iat2', name: 'יניקה (E001)', unit: '°C', req: '22E001', header: '7E0', status: 'community', f: d => d[33] * 0.75 - 48,
-    note: 'מאגר CN7: בית AH*0.75-48' },
+  { id: 'oil2', name: 'טמפ׳ שמן מנוע', unit: '°C', req: '22E001', header: '7E0', status: 'verified', f: d => d[34] * 0.75 - 48,
+    note: 'אומת ב-Elantra N 2026-12-29: 86°C כמו מסך הרכב. 015C לא נתמך ב-N' },
+  { id: 'iat2', name: 'יניקה (E001)', unit: '°C', req: '22E001', header: '7E0', status: 'verified', f: d => d[33] * 0.75 - 48,
+    note: 'אומת מול 010F ב-N (43 מול 43.5)' },
   { id: 'iat',  name: 'יניקת אוויר', unit: '°C', req: '010F', status: 'std', f: T(0) },
   { id: 'rpm',  name: 'סל״ד', unit: 'rpm', req: '010C', status: 'std', f: d => Math.round((d[0] * 256 + d[1]) / 4) },
   { id: 'spd',  name: 'מהירות', unit: 'קמ״ש', req: '010D', status: 'std', f: d => d[0] },
@@ -26,7 +26,7 @@ export const GAUGES = [
   ]),
   // מועמדים ללימוד אוקטן: השתנו בין לפני/אחרי תדלוק (2026-12-29) ולא משתנים לבד. נרשמים בהקלטה, בלי אריח
   { id: 'e01c_41', name: 'E01C בית 41', unit: '', req: '22E01C', header: '7E0', status: 'community', slow: true, f: d => d[41] }, // 20 מלומד → 0 אחרי תדלוק
-  ...['22E01C', '22E01E', '22E013'].map(req => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header: '7E0', status: 'community', slow: true, hex: true })),
+  ...['22E01C', '22E01E', '22E013', '22E00A'].map(req => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header: '7E0', status: 'community', slow: true, hex: true })),
   { id: 'oct', name: 'מצב לימוד אוקטן', unit: '', req: null, status: 'unknown',
     note: 'אין PID אוקטן. עקוב אחרי Knock Learning למעלה; אחרת השוואת תמונות מצב' },
 ];
