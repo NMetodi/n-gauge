@@ -24,6 +24,9 @@ export const GAUGES = [
     { id: 'kr' + c, name: `נוק Retard צילינדר ${c + 1}`, unit: '°', req: '22E00A', header: '7E0', status: 'community', f: d => ((d[12 + c] << 24) >> 24) / 5, group: 'knock' },
     { id: 'kl' + c, name: `נוק Learning צילינדר ${c + 1}`, unit: '°', req: '22E00A', header: '7E0', status: 'community', f: d => ((d[20 + c] << 24) >> 24) / 5, group: 'knock' },
   ]),
+  // מועמדים ללימוד אוקטן: השתנו בין לפני/אחרי תדלוק (2026-12-29) ולא משתנים לבד. נרשמים בהקלטה, בלי אריח
+  { id: 'e01c_41', name: 'E01C בית 41', unit: '', req: '22E01C', header: '7E0', status: 'community', slow: true, f: d => d[41] }, // 20 מלומד → 0 אחרי תדלוק
+  ...['22E01C', '22E01E', '22E013'].map(req => ({ id: req.slice(2).toLowerCase(), name: req, unit: '', req, header: '7E0', status: 'community', slow: true, hex: true })),
   { id: 'oct', name: 'מצב לימוד אוקטן', unit: '', req: null, status: 'unknown',
     note: 'אין PID אוקטן. עקוב אחרי Knock Learning למעלה; אחרת השוואת תמונות מצב' },
 ];

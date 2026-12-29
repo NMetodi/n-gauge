@@ -60,13 +60,14 @@ async function loop() {
     if (paused) { await new Promise(r => setTimeout(r, 200)); continue; }
     cache.clear(); const rowv = {};
     for (const g of GAUGES.filter(g => g.req)) {
-      const slow = g.group === 'knock' || g.id === 'atf' || g.id === 'baro';
+      const slow = g.slow || g.group === 'knock' || g.id === 'atf' || g.id === 'baro';
       if (slow && (loop.n = (loop.n || 0)) % 20 !== 0 && g.last !== undefined) { cells[g.id].textContent = g.last; continue; }
       const key = (g.header || '7DF') + g.req;
       if (!cache.has(key)) cache.set(key, await elm.query(g.req, g.header));
       const r = cache.get(key);
       let v = '--';
       if (r.ok) { try { const x = g.f(r.data); v = x == null || Number.isNaN(x) ? '--' : (Math.round(x * 10) / 10); } catch { } }
+      if (g.hex) v = r.ok ? r.data.map(hex2).join(' ') : '--'; // כל התשובה לקובץ, לניתוח אחר כך
       if (g.id === 'spd' && typeof v === 'number') v = Math.round(v * spdK); // 010D ב-N מדווח ~5% פחות מהמד ומ-GPS
       g.last = v; cells[g.id].textContent = v; rowv[g.id] = v; const lim = LIMITS[g.id], num = typeof v === 'number' && lim != null;
       cells[g.id].classList.toggle('hot', num && v > lim); cells[g.id].classList.toggle('warn', num && v > lim * 0.9 && v <= lim);
